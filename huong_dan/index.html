@@ -171,6 +171,13 @@ const D=[
 {r:U,s:'Điểm và báo cáo',t:'Xem điểm và xếp loại dự kiến',k:'tong quan diem xep loai',b:`<p>Trang <b>Tổng quan</b> cho biết tổng điểm (Phẩm chất + KPI + OKR), xếp loại dự kiến, còn thiếu bao nhiêu điểm để lên mức, và điểm các tháng trước. Bấm vào các ô để mở đúng danh sách việc.</p>
 <ul><li>Điểm KPI từ 40 trở lên: được xét Hoàn thành tốt.</li><li>KPI + OKR từ 60 trở lên và có ít nhất 1 OKR hoàn thành: được xét Hoàn thành xuất sắc.</li></ul>
 <p>Đây là dự kiến; quản lý chốt mức cuối tháng.</p>`},
+{r:U,s:'Điểm và báo cáo',t:'Xem tổng hợp KPI, OKR cả năm',k:'tong hop ca nam 12 thang diem trung binh xuat excel',b:`<p>Vào <b>Tổng hợp cả năm</b> (dưới Tổng quan), chọn <b>Năm</b>. Trang tự gom KPI, OKR của tất cả các tháng, không cần nhập gì:</p>
+<ul><li><b>Điểm trung bình tháng</b> của cả năm (Phẩm chất + KPI + OKR).</li>
+<li>Tổng cả năm: KPI hoàn thành, vượt chỉ tiêu, chậm tiến độ, không hoàn thành, KPI phát sinh, OKR.</li>
+<li><b>Bảng từng tháng</b>: số việc, điểm, xếp loại; dòng cuối là cả năm.</li>
+<li>Danh sách OKR trong năm và <b>Chi tiết từng việc</b> (ô lọc: chỉ OKR, chỉ việc không hoàn thành…).</li></ul>
+<p>Bấm <b>Tải Excel</b> để lấy file (2 trang: Từng tháng, Chi tiết việc), tiện khi viết báo cáo cuối năm.</p>
+<p class="note">Tháng chưa chốt: điểm tạm tính, xếp loại ghi mờ "dự kiến". Điểm cả năm chỉ chính xác khi các tháng đã chốt. Trang này khác <b>Tổng kết năm</b> (phiếu chấm điểm tự chọn việc).</p>`},
 {r:U,s:'Điểm và báo cáo',t:'Nộp Báo cáo tháng',k:'bao cao thang xuat word',b:`<ol><li>Vào <b>Báo cáo tháng</b>. Nhiệm vụ, mức hoàn thành, điểm lấy tự động.</li>
 <li>Viết tự nhận xét, hoặc bấm <b>Lấy lại tự nhận xét tháng trước</b>.</li>
 <li>Bấm <b>Nộp báo cáo</b>. Nút chỉ bấm được khi mọi việc đã báo kết quả và đã được duyệt hết.</li>
@@ -195,7 +202,8 @@ const D=[
 <tr><td>Đầu việc mẫu</td><td>Thư viện đầu việc</td><td>Khi cần</td></tr>
 <tr><td>Giao việc, nhắc đăng ký</td><td>Giao việc; Theo dõi nhập liệu</td><td>Đầu tháng</td></tr>
 <tr><td>Duyệt</td><td>Chờ duyệt</td><td>Trong tháng</td></tr>
-<tr><td>Xếp loại, chốt tháng</td><td>Tổng hợp & xếp loại; Kỳ & chốt tháng</td><td>Cuối tháng</td></tr></table></div>
+<tr><td>Xếp loại, chốt tháng</td><td>Tổng hợp & xếp loại; Kỳ & chốt tháng</td><td>Cuối tháng</td></tr>
+<tr><td>Xem kết quả cả năm của mọi người</td><td>Tổng hợp cả năm</td><td>Cuối năm, khi cần</td></tr></table></div>
 <p>Người duyệt dùng được phần lớn mục này, trừ Thiết lập hệ thống và Giao việc.</p>`},
 {r:A,s:'Bắt đầu',t:'Đăng nhập quản trị và đổi mật khẩu',k:'quantri mat khau trang du lieu',b:`<ol><li>Đăng nhập bằng <code>quantri</code> và mật khẩu.</li>
 <li>Bấm <b>Đổi mật khẩu</b> ngay lần đầu: mật khẩu mặc định in công khai trên khung đăng nhập.</li>
@@ -246,6 +254,10 @@ const D=[
 <li>Lỡ chốt: bấm <b>Mở lại</b>.</li></ul>
 <p><b>Tạm đóng tất cả kỳ tháng</b>: khi chỉ làm tổng kết năm; không ai bị trừ điểm.</p>`},
 {r:A,s:'Báo cáo',t:'Báo cáo tổng hợp đầu và cuối tháng',k:'xuat excel word',b:`<p><b>Tổng hợp đầu tháng</b>: số việc giao và tự đăng ký. <b>Tổng hợp cuối tháng</b>: kết quả, điểm, xếp loại. Chọn Tháng, Nhóm, Cán bộ rồi <b>Xuất Excel</b> hoặc <b>Xuất Word</b>.</p>`},
+{r:A,s:'Báo cáo',t:'Tổng hợp KPI, OKR cả năm của đơn vị',k:'tong hop ca nam don vi 12 thang diem trung binh xuat excel',b:`<p>Vào <b>Quản lý đơn vị</b> → <b>Tổng hợp cả năm</b>, chọn <b>Năm</b> và nhóm. Bảng gom các tháng cho từng người: số tháng có dữ liệu, KPI hoàn thành, vượt, không hoàn thành, chậm, phát sinh, OKR, <b>điểm trung bình tháng</b>, xếp loại các tháng đã chốt.</p>
+<ul><li>Bấm <b>Xem</b> trên một dòng để mở trang cả năm của người đó; <b>← Về bảng đơn vị</b> để quay lại.</li>
+<li><b>Tải Excel</b>: 2 trang, Cả năm (mỗi người 1 dòng) và Từng tháng (mỗi người, mỗi tháng 1 dòng).</li></ul>
+<p>Quản trị viên thấy cả đơn vị; người duyệt thấy những người mình phụ trách. Trang chỉ xem, không sửa dữ liệu. Muốn điểm cả năm chính xác thì chốt đủ các tháng.</p>`},
 {r:A,s:'Báo cáo',t:'Mở và khóa kỳ tổng kết năm',k:'tong ket nam he so okr vuot',b:`<p><b>Kỳ & chốt tháng</b> → khung Kỳ tổng kết năm: chọn năm, mức cộng khi vượt, hệ số OKR → <b>Mở kỳ tổng kết năm</b>. Nhập xong bấm <b>Khóa nhập</b>.</p>
 <div class="tw"><table><tr><th>Kết quả</th><th>Điểm</th></tr>
 <tr><td>Mỗi KPI cơ sở</td><td>40 ÷ tổng số KPI cơ sở</td></tr><tr><td>Vượt</td><td>+0,5 lần</td></tr><tr><td>Chậm muộn</td><td>−1/2</td></tr>
