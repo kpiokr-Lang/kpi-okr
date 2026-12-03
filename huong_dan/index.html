@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tra cứu KPI OKR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: sổ tay tra cứu nội bộ, gọn, rõ
+   IDEA mục lục sổ tay nghiệp vụ: gõ là ra đúng trang cần
+   PICTURE ô tìm kiếm lớn + vòng việc hằng tháng 5 bước, rồi danh sách thẻ trả lời
+   COLOUR nền trắng, mực #101418, khối vàng #ffd84a cho ô tìm, xanh #0b4f8a cho nhãn vai trò
+   TYPE Manrope 800 cho tiêu đề, Manrope cho chữ
+   LAYOUT laptop: tiêu đề + tìm kiếm trên khối vàng, mục lục trái, thẻ phải; điện thoại: xếp dọc */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#4c5663,#a7b0bb);--line:light-dark(#e3e6ea,#2a3038);--card:light-dark(#ffffff,#161b22);--soft:light-dark(#f5f6f8,#171c23);--y:light-dark(#ffd84a,#3a3110);--yi:light-dark(#101418,#ffe27a);--b:light-dark(#0b4f8a,#7fb6ea);--bs:light-dark(#e6eff8,#162536);--r:light-dark(#b3261e,#ff8a80);--mark:light-dark(#ffe98a,#5a4a10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+.top{background:var(--y);color:var(--yi);padding:clamp(24px,4vw,48px) 0 clamp(20px,3vw,32px)}
+h1{font-size:clamp(30px,4.6vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;font-weight:800;text-wrap:balance}
+.top p{margin:0 0 18px;max-width:62ch;font-size:17px}
+.sbox{display:flex;gap:8px;align-items:center;background:var(--card);color:var(--ink);border:2px solid var(--ink);border-radius:14px;padding:6px 6px 6px 14px;max-width:760px}
+.sbox svg{flex:none;width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2}
+.sbox input{flex:1;border:0;background:transparent;color:inherit;font:inherit;font-size:18px;padding:10px 4px;outline:none}
+.sbox button{flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chips span{font-size:14px;align-self:center}
+.chip{border:1px solid currentColor;background:transparent;color:inherit;border-radius:999px;padding:6px 12px;font:600 14px Manrope,sans-serif;cursor:pointer;min-height:36px}
+.chip:hover{background:color-mix(in srgb,var(--yi) 10%,transparent)}
+.tabs{display:flex;gap:6px;margin-top:22px;flex-wrap:wrap}
+.tab{border:2px solid var(--ink);background:transparent;color:inherit;border-radius:10px 10px 0 0;padding:10px 18px;font:700 16px Manrope,sans-serif;cursor:pointer;min-height:44px;border-bottom:0}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.btn{border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 14px;font:600 15px Manrope,sans-serif;cursor:pointer;min-height:40px}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.cycle{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:28px 0 8px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.cycle div{padding:14px 14px 16px;border-right:1px solid var(--line);position:relative;background:var(--card)}
+.cycle div:last-child{border-right:0}
+.cycle b{display:block;font-size:15px;line-height:1.3}
+.cycle small{display:block;color:var(--mut);font-size:13px;line-height:1.4;margin-top:4px}
+.cycle i{font-style:normal;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:800;font-size:14px;margin-bottom:8px}
+.ctit{font-weight:700;margin:0;color:var(--mut);font-size:14px}
+.main{display:grid;grid-template-columns:250px minmax(0,1fr);gap:36px;padding:24px 0 64px}
+[hidden]{display:none!important}
+.main.solo{grid-template-columns:minmax(0,1fr)}
+.toc{position:sticky;top:16px;align-self:start;font-size:15px}
+.toc a{display:block;color:var(--ink);text-decoration:none;padding:7px 10px;border-radius:8px;line-height:1.35}
+.toc a:hover{background:var(--soft)}
+.toc a span{color:var(--mut);font-size:13px;margin-left:4px}
+.toc h2{font-size:13px;color:var(--mut);margin:0 0 6px 10px;font-weight:700}
+.sec{margin:0 0 30px}
+.sec>h2{font-size:24px;line-height:1.15;letter-spacing:-.01em;margin:0 0 12px;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+details.it{border:1px solid var(--line);border-radius:12px;background:var(--card);margin:0 0 10px}
+details.it>summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;gap:10px;align-items:baseline;font-weight:700;font-size:17px;line-height:1.35}
+details.it>summary::-webkit-details-marker{display:none}
+details.it>summary::before{content:"+";flex:none;width:22px;height:22px;display:inline-grid;place-items:center;border-radius:6px;background:var(--soft);font-weight:800}
+details.it[open]>summary::before{content:"−"}
+.role{flex:none;font-size:12px;font-weight:700;color:var(--b);background:var(--bs);border-radius:6px;padding:2px 8px;margin-left:auto;white-space:nowrap}
+.body{padding:0 18px 16px 48px}
+.body p{margin:0 0 10px}
+.body ol,.body ul{margin:0 0 10px;padding-left:22px}
+.body li{margin:3px 0}
+.body .note{background:var(--soft);border-left:3px solid var(--b);padding:8px 12px;border-radius:0 8px 8px 0;font-size:15px}
+.body .warn{border-left-color:var(--r)}
+.tw{overflow-x:auto;margin:0 0 10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;background:var(--soft)}
+code{font:600 14px Consolas,monospace;background:var(--soft);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+kbd{font:700 14px Manrope,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 6px;background:var(--card);white-space:nowrap}
+mark{background:var(--mark);color:inherit;border-radius:3px}
+.empty{padding:28px;border:1px dashed var(--line);border-radius:12px;color:var(--mut);text-align:center}
+.count{color:var(--mut);font-size:14px;margin:0 0 12px}
+a{color:var(--b)}
+footer{border-top:1px solid var(--line);padding:18px 0 40px;color:var(--mut);font-size:14px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr);gap:8px}.toc{position:static;display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}.toc h2{display:none}.toc a{flex:none;border:1px solid var(--line);white-space:nowrap}.toc a span{display:none}}
+@media(max-width:600px){.cycle{grid-template-columns:minmax(0,1fr)}.cycle div{border-right:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:36px minmax(0,1fr);column-gap:8px}.cycle div:last-child{border-bottom:0}.cycle i{grid-row:span 2;margin:0}.body{padding:0 14px 14px 16px}table{font-size:13px}th,td{padding:6px 5px}.sbox input{font-size:16px}.role{display:none}}
+@media(prefers-reduced-motion:no-preference){details.it[open] .body{animation:op .18s ease-out}@keyframes op{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Tra cứu cách dùng KPI · OKR</h1>
+    <p>Gõ điều cần tìm, ví dụ "quên mật khẩu", "chốt tháng", "in phiếu". Không cần gõ dấu.</p>
+    <div class="sbox" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="q" type="search" placeholder="Tìm trong hướng dẫn…" autocomplete="off" aria-label="Tìm trong hướng dẫn">
+      <button class="btn" id="clr" type="button" hidden>Xóa</button>
+    </div>
+    <div class="chips" id="chips"><span>Hay tìm:</span></div>
+    <div class="tabs" role="tablist" aria-label="Chọn bộ hướng dẫn">
+      <button class="tab" role="tab" id="t-nguoi-dung" data-r="nguoi-dung" aria-selected="true">Cán bộ (người dùng)</button>
+      <button class="tab" role="tab" id="t-quan-tri" data-r="quan-tri" aria-selected="false">Quản trị viên, người duyệt</button>
+    </div>
+  </div>
+</header>
+<div class="wrap">
+  <section id="cyc" aria-label="Việc trong một tháng"></section>
+  <div class="main">
+    <nav class="toc" id="toc" aria-label="Mục lục"></nav>
+    <div id="out" aria-live="polite"></div>
+  </div>
+  <footer>Hướng dẫn cho ứng dụng KPI · OKR theo Hướng dẫn số 20. Link Công an phường Láng: <a href="https://kpiokr-lang.github.io/kpi-okr/">kpiokr-lang.github.io/kpi-okr</a>. Cập nhật 03/12/2026.</footer>
+</div>
+<script>
+{
+const U='nguoi-dung',A='quan-tri';
+const CYC={
+  [U]:[['Đăng ký việc','KPI, OKR cho tháng (từ giữa tháng trước)'],['Nộp chương trình','Xuất Word, trình Phó trưởng ký'],['Làm và báo kết quả','Đạt, Vượt, Chậm hoặc Không HT'],['Sửa việc bị trả lại','Đọc lý do, bổ sung, báo lại'],['Nộp báo cáo tháng','Khi mọi việc đã được duyệt']],
+  [A]:[['Giao việc','KPI, OKR cho cán bộ'],['Nhắc đăng ký','Theo dõi nhập liệu'],['Duyệt','Việc cán bộ báo hoàn thành'],['Xếp loại','Tổng hợp & xếp loại'],['Chốt tháng','Kỳ & chốt tháng']]
+};
+const D=[
+// ===== NGƯỜI DÙNG =====
+{r:U,s:'Bắt đầu',t:'Ứng dụng dùng để làm gì?',b:`<p>Đăng ký việc đầu tháng, báo kết quả khi làm xong, xem điểm và xếp loại dự kiến bất cứ lúc nào. Chương trình công tác, báo cáo tháng, phiếu chấm điểm năm được tạo sẵn thành file Word để in.</p>
+<div class="tw"><table><tr><th>Từ</th><th>Nghĩa là</th></tr>
+<tr><td>KPI</td><td>Việc thường xuyên trong tháng, được giao hoặc tự đăng ký. Làm đủ hết được 40 điểm.</td></tr>
+<tr><td>Điểm TB</td><td>40 ÷ số KPI. Có 8 KPI thì mỗi việc đáng 5 điểm.</td></tr>
+<tr><td>KPI phát sinh</td><td>Việc làm thêm ngoài danh sách. Hoàn thành được cộng 1 × Điểm TB.</td></tr>
+<tr><td>OKR</td><td>Nhiệm vụ trọng tâm, đột phá. Hoàn thành được cộng 1,5 – 5 × Điểm TB; không hoàn thành không bị trừ.</td></tr></table></div>`},
+{r:U,s:'Bắt đầu',t:'Đăng nhập lần đầu',k:'ten dang nhap mat khau mac dinh dths',b:`<ol><li>Mở link hoặc quét mã QR đơn vị gửi.</li>
+<li><b>Tên đăng nhập</b> giống phần mềm ĐTHS: tên + chữ đầu họ đệm + số hiệu. Nguyễn Văn Anh, số hiệu 123-456 → <code>anhnv123456</code>.</li>
+<li><b>Mật khẩu</b>: lần đầu dùng mật khẩu mặc định ghi ngay dưới khung đăng nhập.</li>
+<li>Bấm <b>Đăng nhập</b>. Máy riêng thì tích "Ghi nhớ đăng nhập trên máy này" (nhớ 30 ngày).</li>
+<li>Bấm <b>Đổi mật khẩu</b> ở cuối menu trái, đặt mật khẩu riêng.</li></ol>
+<p class="note">Không dùng lại mật khẩu ĐTHS hay email.</p>`},
+{r:U,s:'Bắt đầu',t:'Quên mật khẩu',k:'mat khau dat lai',b:`<p>Báo quản trị viên đặt lại. Sau đó đăng nhập bằng mật khẩu mặc định rồi bấm <b>Đổi mật khẩu</b> để đặt mật khẩu mới.</p>`},
+{r:U,s:'Bắt đầu',t:'Đưa ứng dụng ra màn hình điện thoại',k:'cai app iphone android qr',b:`<ul><li>iPhone: mở link bằng <b>Safari</b> → nút Chia sẻ → <b>Thêm vào MH chính</b>.</li>
+<li>Android: mở link bằng <b>Chrome</b> → menu ⋮ → <b>Thêm vào màn hình chính</b>.</li></ul>
+<p>Trên điện thoại bấm nút <b>Menu</b> ở góc trên để mở danh sách trang. Ô tháng ở góc trên bên phải dùng để chuyển tháng.</p>`},
+{r:U,s:'Đầu tháng',t:'Thêm KPI hoặc OKR tự đăng ký',k:'dang ky them kpi okr',b:`<ol><li>Vào <b>KPI</b> (hoặc <b>OKR</b>), bấm <b>+ Thêm KPI tự đăng ký</b>.</li>
+<li><b>Đăng ký cho tháng</b>: chọn tháng, năm (bắt buộc). Đăng ký trước cho tháng sau được.</li>
+<li><b>Vị trí việc làm</b>: chọn để chỉ hiện đầu việc mẫu của vị trí đó.</li>
+<li><b>Nội dung</b>: gõ vài chữ rồi chọn đầu việc mẫu, hoặc tự gõ.</li>
+<li>Điền Chỉ tiêu, Sản phẩm đầu ra dự kiến, Yêu cầu chất lượng, tiến độ.</li>
+<li>Bấm <b>Thêm</b>.</li></ol>
+<p>Chưa xong thì bấm <b>Đóng, lưu nháp</b>. Việc quản lý giao tự hiện trong danh sách, không sửa, không xóa được.</p>`},
+{r:U,s:'Đầu tháng',t:'Có bắt buộc đăng ký OKR không?',k:'okr xuat sac',b:`<p>Không bắt buộc, nhưng cần ít nhất 1 OKR hoàn thành để được xét <b>Hoàn thành xuất sắc</b>. OKR thêm được bất cứ lúc nào trước khi chốt tháng.</p>`},
+{r:U,s:'Đầu tháng',t:'Sửa hoặc xóa việc đã đăng ký',k:'de nghi xoa',b:`<p>Dưới mỗi việc tự đăng ký có chữ <b>Sửa</b> và <b>Xóa</b>. Nếu đơn vị đặt hạn chốt đăng ký và đã qua hạn, chữ Xóa đổi thành <b>Đề nghị xóa</b> để quản lý đồng ý.</p>
+<p class="note">Thêm hoặc bớt KPI làm Điểm TB của mọi việc thay đổi.</p>`},
+{r:U,s:'Đầu tháng',t:'Lập và nộp Chương trình công tác tháng',k:'chuong trinh in word phe duyet',b:`<ol><li>Vào <b>Chương trình tháng</b>. Danh sách việc đã lấy sẵn; ô kiểm tra cho biết còn thiếu gì.</li>
+<li>Điền các ô còn trống trên bảng, hoặc bấm <b>Lấy lại phần III tháng trước</b>.</li>
+<li>Bấm <b>Xem trước bản in</b>, rồi <b>Nộp chương trình</b> (cần ít nhất 1 KPI).</li>
+<li>Bấm <b>Xuất Word</b>, in ra trình Phó trưởng phụ trách ký.</li></ol>
+<p>Cần sửa sau khi nộp: bấm <b>Rút lại để sửa</b>.</p>`},
+{r:U,s:'Trong tháng',t:'Báo kết quả một việc',k:'bao hoan thanh dat vuot cham',b:`<p>Trong trang KPI, KPI phát sinh hoặc OKR, mỗi việc đang làm có các nút:</p>
+<div class="tw"><table><tr><th>Nút</th><th>Khi nào</th><th>Điểm nếu được duyệt</th></tr>
+<tr><td>Đạt chỉ tiêu</td><td>Xong đúng chỉ tiêu</td><td>Giữ nguyên</td></tr>
+<tr><td>Vượt chỉ tiêu</td><td>Làm hơn chỉ tiêu</td><td>Chỉ ghi nhận, không cộng</td></tr>
+<tr><td>Không đảm bảo tiến độ</td><td>Xong nhưng chậm (chỉ KPI)</td><td>Trừ Điểm TB ÷ 3</td></tr>
+<tr><td>Không hoàn thành</td><td>Không làm được</td><td>KPI trừ 2 × Điểm TB; OKR không trừ</td></tr></table></div>
+<p>Báo nhiều việc một lần: tích ô đầu dòng, chọn mức, bấm <b>Báo hoàn thành</b>. Lỡ bấm Không hoàn thành thì bấm <b>Hoàn tác</b> trước khi hết tháng.</p>`},
+{r:U,s:'Trong tháng',t:'Việc bị trả lại',k:'tra lai ly do',b:`<p>Việc bị trả lại hiện chữ đỏ "Bị trả lại" kèm lý do, và con số trên menu. Đọc lý do, bổ sung rồi bấm lại nút báo kết quả.</p>`},
+{r:U,s:'Trong tháng',t:'Làm thêm việc ngoài kế hoạch',k:'kpi phat sinh',b:`<p>Vào <b>KPI phát sinh</b> → <b>+ Thêm KPI phát sinh</b>. Hoàn thành được cộng 1 × Điểm TB và không làm giảm Điểm TB.</p>`},
+{r:U,s:'Trong tháng',t:'Hết tháng chưa báo thì sao?',k:'khong hoan thanh tru diem chot',b:`<p class="note warn">Khi chốt tháng, KPI chưa báo gì tự chuyển <b>Không hoàn thành</b> và bị trừ 2 × Điểm TB. Làm xong việc nào nên báo ngay việc đó.</p>`},
+{r:U,s:'Điểm và báo cáo',t:'Xem điểm và xếp loại dự kiến',k:'tong quan diem xep loai',b:`<p>Trang <b>Tổng quan</b> cho biết tổng điểm (Phẩm chất + KPI + OKR), xếp loại dự kiến, còn thiếu bao nhiêu điểm để lên mức, và điểm các tháng trước. Bấm vào các ô để mở đúng danh sách việc.</p>
+<ul><li>Điểm KPI từ 40 trở lên: được xét Hoàn thành tốt.</li><li>KPI + OKR từ 60 trở lên và có ít nhất 1 OKR hoàn thành: được xét Hoàn thành xuất sắc.</li></ul>
+<p>Đây là dự kiến; quản lý chốt mức cuối tháng.</p>`},
+{r:U,s:'Điểm và báo cáo',t:'Nộp Báo cáo tháng',k:'bao cao thang xuat word',b:`<ol><li>Vào <b>Báo cáo tháng</b>. Nhiệm vụ, mức hoàn thành, điểm lấy tự động.</li>
+<li>Viết tự nhận xét, hoặc bấm <b>Lấy lại tự nhận xét tháng trước</b>.</li>
+<li>Bấm <b>Nộp báo cáo</b>. Nút chỉ bấm được khi mọi việc đã báo kết quả và đã được duyệt hết.</li>
+<li>Bấm <b>Xuất Word</b>, điền tay kết quả thực hiện và sản phẩm đầu ra (không nhập vào app vì bảo mật), rồi in.</li></ol>`},
+{r:U,s:'Điểm và báo cáo',t:'Tổng kết năm và in phiếu chấm điểm',k:'tong ket nam phieu cham diem phu luc',b:`<p>Menu <b>Tổng kết năm</b> chỉ hiện khi quản trị viên mở kỳ. Tự chấm, không qua duyệt:</p>
+<ol><li>Chọn vị trí việc làm (chọn được nhiều).</li>
+<li>Tick việc đã làm, chọn kết quả: Hoàn thành / Vượt / Chậm muộn / Không hoàn thành.</li>
+<li>Thêm việc khác, KPI phát sinh, OKR bằng nút Thêm.</li>
+<li>Tự chấm Phụ lục 1: bỏ tích tiêu chí không đảm bảo.</li>
+<li>Chọn Tự nhận mức xếp loại (để trống = theo đề xuất).</li>
+<li>Bấm <b>Xem và in phiếu chấm điểm</b> hoặc <b>Xuất Word</b>.</li></ol>`},
+{r:U,s:'Hỏi đáp',t:'Sao không sửa, xóa được một việc?',b:`<p>Việc được giao, việc đã báo kết quả, hoặc tháng đã chốt thì không sửa được.</p>`},
+{r:U,s:'Hỏi đáp',t:'Không thấy gợi ý đầu việc của tổ mình',k:'goi y thu vien vi tri',b:`<p>Chọn "— Tất cả vị trí —" ở ô Vị trí việc làm. Vẫn không có thì báo quản trị viên kiểm tra ô Tổ trong tài khoản.</p>`},
+{r:U,s:'Hỏi đáp',t:'Sao Điểm TB thay đổi?',b:`<p>Điểm TB = 40 ÷ số KPI. Thêm hoặc bớt KPI (kể cả việc được giao thêm) là Điểm TB đổi. KPI phát sinh không tính vào số chia.</p>`},
+{r:U,s:'Hỏi đáp',t:'Đổi điện thoại, máy tính có mất dữ liệu không?',b:`<p>Không. Dữ liệu lưu trên máy chủ; mở link và đăng nhập lại là có đủ.</p>`},
+{r:U,s:'Hỏi đáp',t:'Ứng dụng báo lỗi, không tải được',k:'loi',b:`<p>Kiểm tra mạng, tải lại trang. Vẫn lỗi thì báo quản trị viên.</p>`},
+// ===== QUẢN TRỊ =====
+{r:A,s:'Bắt đầu',t:'Quản trị viên làm những việc gì?',b:`<div class="tw"><table><tr><th>Việc</th><th>Làm ở đâu</th><th>Khi nào</th></tr>
+<tr><td>Tạo nhóm, chức vụ, thông tin in</td><td>Cài đặt</td><td>Lúc đầu</td></tr>
+<tr><td>Tạo tài khoản</td><td>Tài khoản</td><td>Lúc đầu, có người mới</td></tr>
+<tr><td>Chỉ định người duyệt</td><td>Phân quyền duyệt</td><td>Lúc đầu, đổi nhân sự</td></tr>
+<tr><td>Đầu việc mẫu</td><td>Thư viện đầu việc</td><td>Khi cần</td></tr>
+<tr><td>Giao việc, nhắc đăng ký</td><td>Giao việc; Theo dõi nhập liệu</td><td>Đầu tháng</td></tr>
+<tr><td>Duyệt</td><td>Chờ duyệt</td><td>Trong tháng</td></tr>
+<tr><td>Xếp loại, chốt tháng</td><td>Tổng hợp & xếp loại; Kỳ & chốt tháng</td><td>Cuối tháng</td></tr></table></div>
+<p>Người duyệt dùng được phần lớn mục này, trừ Thiết lập hệ thống và Giao việc.</p>`},
+{r:A,s:'Bắt đầu',t:'Đăng nhập quản trị và đổi mật khẩu',k:'quantri mat khau trang du lieu',b:`<ol><li>Đăng nhập bằng <code>quantri</code> và mật khẩu.</li>
+<li>Bấm <b>Đổi mật khẩu</b> ngay lần đầu: mật khẩu mặc định in công khai trên khung đăng nhập.</li>
+<li>Quản trị vào thẳng <b>Tổng quan đơn vị</b>: thẻ số liệu, "Việc cần làm ngay", tiến độ theo nhóm.</li></ol>
+<p>Nút <b>Trang dữ liệu ↗</b> cuối menu mở Google Sheet dữ liệu. Không sửa tay trong Sheet.</p>
+<p>Người vừa là cán bộ vừa quản lý thấy thanh <b>Của tôi / Quản lý đơn vị</b>: số đỏ trên Quản lý đơn vị là việc chờ duyệt.</p>`},
+{r:A,s:'Thiết lập',t:'Cài đặt: nhóm, chức vụ, cách tính điểm, thông tin in',k:'nhom lanh dao phu trach han chot',b:`<ul><li><b>Nhóm & lãnh đạo phụ trách</b>: + Thêm nhóm. Tên lãnh đạo được in vào Chương trình tháng của nhóm.</li>
+<li><b>Chức vụ</b>: chức vụ bắt đầu bằng "Phó" tính vào tỷ lệ 25% cấp Phó.</li>
+<li><b>Cách tính điểm</b>: Điểm chuẩn KPI (40), Hạn chốt đăng ký (0 = không chốt). Bấm <b>Lưu</b>.</li>
+<li><b>Thông tin in Word</b>: tên đơn vị, địa danh, người ký. "Phó trưởng (phê duyệt)" in ở ô ký Chương trình và Báo cáo.</li></ul>
+<p class="note">Tạo nhóm trước, rồi mới tạo tài khoản.</p>`},
+{r:A,s:'Thiết lập',t:'Thêm nhiều tài khoản bằng Excel',k:'nhap excel file mau tai khoan',b:`<ol><li>Vào <b>Tài khoản</b> → <b>Xuất file mẫu</b>.</li>
+<li>Điền từ dòng 3: Họ tên, Số hiệu, Cấp bậc, Ngày sinh, Tổ, Nhóm, Chức vụ, Vai trò, Người duyệt, Trạng thái. Nhóm phải trùng tên đã tạo ở Cài đặt.</li>
+<li>Bấm <b>Nhập từ Excel</b>, chọn file, xem lại rồi xác nhận.</li></ol>`},
+{r:A,s:'Thiết lập',t:'Thêm, sửa, khóa một tài khoản',k:'quyen khac quan tri khong cham diem',b:`<p><b>+ Thêm tài khoản</b> → điền → <b>Thêm tài khoản</b>. Ô <b>Tổ</b> quyết định cán bộ thấy đầu việc mẫu của tổ nào.</p>
+<div class="tw"><table><tr><th>Quyền khác</th><th>Dùng cho</th></tr>
+<tr><td>Không có · được chấm điểm</td><td>Cán bộ thường</td></tr>
+<tr><td>Quản trị viên · được chấm điểm</td><td>Cán bộ kiêm quản trị</td></tr>
+<tr><td>Quản trị viên · không chấm điểm</td><td>Tài khoản quản trị thuần</td></tr>
+<tr><td>Không chấm điểm</td><td>Lãnh đạo chỉ duyệt</td></tr></table></div>
+<p>Nút trên mỗi dòng: <b>Sửa</b>, <b>Đặt lại MK</b>, <b>Khóa / Mở khóa</b>. Người chuyển công tác thì khóa, không xóa.</p>`},
+{r:A,s:'Thiết lập',t:'Cán bộ quên mật khẩu',k:'dat lai mat khau',b:`<p>Tài khoản → <b>Đặt lại MK</b> trên dòng người đó. Báo họ đăng nhập bằng mật khẩu mặc định rồi tự đổi.</p>`},
+{r:A,s:'Thiết lập',t:'Phân quyền duyệt và người xếp loại chốt',k:'nguoi duyet chot tong',b:`<ol><li>Vào <b>Phân quyền duyệt</b>, gõ tên, số hiệu hoặc tên đăng nhập để chọn người (không cần dấu).</li>
+<li>Tích những ai người đó được duyệt. Ai duyệt cho ít nhất 1 người thì thành quản lý.</li></ol>
+<p>Bảng <b>Người xếp loại chốt</b>: mỗi nhóm 1 người chốt xếp loại (tự có quyền duyệt cả nhóm). <b>Người chốt tổng</b> sửa được xếp loại đã chốt cho cả đơn vị.</p>`},
+{r:A,s:'Thiết lập',t:'Thư viện đầu việc mẫu',k:'phu luc 2 3 goi y',b:`<p>Chọn Loại, ghi Vị trí việc làm dạng "Tên tổ · vị trí", ghi Nội dung, bấm <b>Thêm</b>. Cán bộ chỉ thấy gợi ý của tổ mình và mục Chung.</p>`},
+{r:A,s:'Hằng tháng',t:'Giao việc cho cán bộ',k:'giao kpi okr lap hang thang thu hoi',b:`<ol><li><b>Giao việc</b> → <b>+ Giao việc mới ▾</b> → Giao KPI hoặc Giao OKR.</li>
+<li>Ghi Nội dung, Chỉ tiêu, chọn Kỳ. Tích <b>Lặp hằng tháng</b> nếu là việc thường xuyên.</li>
+<li>Chọn người nhận (có Chọn tất cả), bấm <b>Giao việc</b>.</li></ol>
+<p><b>Thu hồi</b> chỉ xóa việc chưa hoàn thành. Việc lặp được tự giao khi quản trị đăng nhập, nên cần vào app ít nhất 1 lần mỗi tháng.</p>`},
+{r:A,s:'Hằng tháng',t:'Nhắc người chưa đăng ký',k:'theo doi nhap lieu sao chep gui nhac zalo',b:`<ol><li>Vào <b>Theo dõi nhập liệu</b>, chọn bộ lọc (ví dụ Chưa đăng ký KPI), nhóm nếu cần.</li>
+<li>Bấm <b>Chọn người chưa nhập</b>.</li>
+<li><b>Gửi nhắc</b>: hiện thông báo khi cán bộ mở app. Hoặc <b>Sao chép danh sách</b> để dán vào Zalo (đã chia theo nhóm).</li></ol>`},
+{r:A,s:'Hằng tháng',t:'Duyệt việc báo hoàn thành',k:'cho duyet tra lai he so okr',b:`<div class="tw"><table><tr><th>Loại</th><th>Chọn</th><th>Điểm</th></tr>
+<tr><td>KPI</td><td>Đạt / Vượt; Đảm bảo / Không đảm bảo tiến độ</td><td>Chậm: trừ TB ÷ 3</td></tr>
+<tr><td>KPI phát sinh</td><td>Như KPI</td><td>+1 × TB</td></tr>
+<tr><td>OKR</td><td>Đạt / Vượt; hệ số 1,5 – 5</td><td>+ hệ số × TB</td></tr></table></div>
+<p>Mỗi dòng: <b>Duyệt</b>, <b>Trả lại</b> (ghi lý do), <b>Không HT</b> (KPI trừ 2 × TB). Duyệt nhiều: tích rồi <b>Duyệt mục đã chọn</b>. Dòng "Đề nghị xóa": <b>Đồng ý xóa</b> hoặc <b>Từ chối</b>.</p>`},
+{r:A,s:'Hằng tháng',t:'Xếp loại cuối tháng',k:'tong hop xep loai ty le 25 90',b:`<ol><li>Vào <b>Tổng hợp & xếp loại</b>. Xem cột Hệ thống đề xuất và Lý do.</li>
+<li>Chọn mức ở cột <b>Xếp loại chốt</b>, bấm <b>Chốt</b>. Chốt xong chỉ quản trị và người chốt tổng sửa được.</li></ol>
+<div class="tw"><table><tr><th>Kiểm tra</th><th>Giới hạn</th></tr>
+<tr><td>Hoàn thành xuất sắc</td><td>≤ 25% số người từ Hoàn thành tốt trở lên</td></tr>
+<tr><td>Cấp Phó xuất sắc</td><td>≤ 25% số cấp Phó từ Hoàn thành tốt trở lên</td></tr>
+<tr><td>Từ Hoàn thành tốt trở lên</td><td>≤ 90% số cán bộ được đánh giá</td></tr></table></div>`},
+{r:A,s:'Hằng tháng',t:'Chốt tháng',k:'ky chot thang mo lai tam dong',b:`<p><b>Kỳ & chốt tháng</b> → <b>Chốt tháng</b> → <b>Xác nhận chốt</b>.</p>
+<ul><li>Chỉ bấm được khi không còn việc chờ duyệt.</li>
+<li>KPI chưa báo tự chuyển Không hoàn thành, trừ 2 × TB. Cán bộ không sửa được tháng đó nữa.</li>
+<li>Lỡ chốt: bấm <b>Mở lại</b>.</li></ul>
+<p><b>Tạm đóng tất cả kỳ tháng</b>: khi chỉ làm tổng kết năm; không ai bị trừ điểm.</p>`},
+{r:A,s:'Báo cáo',t:'Báo cáo tổng hợp đầu và cuối tháng',k:'xuat excel word',b:`<p><b>Tổng hợp đầu tháng</b>: số việc giao và tự đăng ký. <b>Tổng hợp cuối tháng</b>: kết quả, điểm, xếp loại. Chọn Tháng, Nhóm, Cán bộ rồi <b>Xuất Excel</b> hoặc <b>Xuất Word</b>.</p>`},
+{r:A,s:'Báo cáo',t:'Mở và khóa kỳ tổng kết năm',k:'tong ket nam he so okr vuot',b:`<p><b>Kỳ & chốt tháng</b> → khung Kỳ tổng kết năm: chọn năm, mức cộng khi vượt, hệ số OKR → <b>Mở kỳ tổng kết năm</b>. Nhập xong bấm <b>Khóa nhập</b>.</p>
+<div class="tw"><table><tr><th>Kết quả</th><th>Điểm</th></tr>
+<tr><td>Mỗi KPI cơ sở</td><td>40 ÷ tổng số KPI cơ sở</td></tr><tr><td>Vượt</td><td>+0,5 lần</td></tr><tr><td>Chậm muộn</td><td>−1/2</td></tr>
+<tr><td>Không hoàn thành</td><td>−2 lần</td></tr><tr><td>KPI phát sinh</td><td>+1 lần</td></tr><tr><td>OKR</td><td>theo hệ số (mặc định ×2)</td></tr></table></div>`},
+{r:A,s:'Báo cáo',t:'In phiếu chấm điểm cả đơn vị',k:'tong ket nam don vi in phieu hang loat',b:`<p><b>Tổng kết năm đơn vị</b>: <b>In phiếu (… người đã nhập)</b> in mỗi người 1 tờ; nút <b>Phiếu</b> trên từng dòng in riêng; <b>Xuất Word</b> ra 1 file .docx; <b>Tải Excel</b> ra bảng điểm.</p>`},
+{r:A,s:'Sự cố',t:'Nút Chốt tháng mờ',b:`<p>Còn việc chờ duyệt. Duyệt hết ở trang Chờ duyệt rồi quay lại.</p>`},
+{r:A,s:'Sự cố',t:'Cán bộ báo xong nhưng không ai duyệt',b:`<p>Người đó chưa có người duyệt (trang Tài khoản hiện chữ đỏ "Chưa có"). Vào Phân quyền duyệt để gán.</p>`},
+{r:A,s:'Sự cố',t:'Việc lặp hằng tháng không tự giao',b:`<p>Quản trị phải đăng nhập ít nhất 1 lần trong tháng để máy tự giao.</p>`},
+{r:A,s:'Sự cố',t:'Nhập Excel báo lỗi nhóm',b:`<p>Tạo nhóm ở Cài đặt trước; tên nhóm trong file phải trùng hoàn toàn.</p>`},
+{r:A,s:'Sự cố',t:'Bảo mật mật khẩu',k:'sheet',b:`<p class="note warn">Mật khẩu thật của cán bộ được lưu trong Google Sheet dữ liệu. Không chia sẻ Sheet; nhắc cán bộ không dùng lại mật khẩu ĐTHS hay email.</p>`}
+];
+const $=s=>document.querySelector(s);
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
+const plain=h=>h.replace(/<[^>]+>/g,' ');
+D.forEach((d,i)=>{d.id='m'+i;d.n=norm(d.t+' '+(d.k||'')+' '+plain(d.b));d.nt=norm(d.t);});
+const RN={[U]:'Cán bộ',[A]:'Quản trị'};
+let role=U;
+try{const h=location.hash.slice(1);if(h===A||h===U)role=h;else{const v=localStorage.getItem('hd_role');if(v===A)role=v;}}catch(e){}
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function hl(html,words){if(!words.length)return html;
+  return html.replace(/>([^<]+)</g,(m,txt)=>{let out='',low=norm(txt),i=0;const hits=[];
+    words.forEach(w=>{let p=low.indexOf(w);while(p>-1){hits.push([p,p+w.length]);p=low.indexOf(w,p+w.length);}});
+    if(!hits.length)return m;hits.sort((a,b)=>a[0]-b[0]);
+    hits.forEach(([a,b])=>{if(a<i)return;out+=txt.slice(i,a)+'<mark>'+txt.slice(a,b)+'</mark>';i=b;});
+    return '>'+out+txt.slice(i)+'<';});}
+function card(d,open,words,showRole){
+  return `<details class="it" id="${d.id}" ${open?'open':''}><summary>${hl('>'+esc(d.t)+'<',words).slice(1,-1)}${showRole?`<span class="role">${RN[d.r]}</span>`:''}</summary><div class="body">${hl(d.b,words)}</div></details>`;}
+function render(){
+  const q=$('#q').value.trim(),words=norm(q).split(/\s+/).filter(w=>w.length>1);
+  $('#clr').hidden=!q;$('.main').classList.toggle('solo',words.length>0);
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.r===role)));
+  $('#cyc').innerHTML=`<p class="ctit" style="margin-top:24px">${role===U?'Một tháng của cán bộ':'Một tháng của quản trị'}</p><div class="cycle" style="margin-top:8px">${CYC[role].map((c,i)=>`<div><i>${i+1}</i><b>${c[0]}</b><small>${c[1]}</small></div>`).join('')}</div>`;
+  if(words.length){
+    const sc=d=>words.reduce((s,w)=>s+(d.nt.includes(w)?3:d.n.includes(w)?1:-99),0)+(d.r===role?.5:0);
+    const res=D.map(d=>[sc(d),d]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+    $('#toc').innerHTML='';$('#toc').hidden=true;
+    $('#out').innerHTML=res.length?`<p class="count">${res.length} mục khớp "${esc(q)}" trong cả hai bộ hướng dẫn</p>${res.map((d,i)=>card(d,i<3,words,true)).join('')}`
+      :`<div class="empty">Không tìm thấy "${esc(q)}". Thử từ ngắn hơn, ví dụ "mật khẩu", "duyệt", "Word".</div>`;
+    return;}
+  $('#toc').hidden=false;
+  const list=D.filter(d=>d.r===role),secs=[...new Set(list.map(d=>d.s))];
+  $('#toc').innerHTML='<h2>Mục lục</h2>'+secs.map((s,i)=>`<a href="#s-${i}" data-s="${i}">${esc(s)}<span>${list.filter(d=>d.s===s).length}</span></a>`).join('');
+  $('#out').innerHTML=secs.map((s,i)=>`<section class="sec" id="s-${i}"><h2>${esc(s)}</h2>${list.filter(d=>d.s===s).map(d=>card(d,false,[],false)).join('')}</section>`).join('');
+}
+function setRole(r){role=r;try{localStorage.setItem('hd_role',r);}catch(e){}try{history.replaceState(null,'','#'+r);}catch(e){}render();}
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>setRole(t.dataset.r)));
+$('#toc').addEventListener('click',e=>{const a=e.target.closest('a[data-s]');if(!a)return;e.preventDefault();const el=document.getElementById('s-'+a.dataset.s);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});});
+let tm;$('#q').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(render,120);});
+$('#q').addEventListener('keydown',e=>{if(e.key==='Escape'){$('#q').value='';render();}});
+$('#clr').addEventListener('click',()=>{$('#q').value='';render();$('#q').focus();});
+['quên mật khẩu','đăng ký KPI','báo hoàn thành','bị trả lại','chốt tháng','in phiếu','Excel'].forEach(w=>{const b=document.createElement('button');b.className='chip';b.type='button';b.textContent=w;b.addEventListener('click',()=>{$('#q').value=w;render();});$('#chips').appendChild(b);});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if((h===A||h===U)&&h!==role){role=h;render();}});
+render();
+}
+</script>
+</body>
+</html>
