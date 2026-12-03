@@ -914,19 +914,21 @@ const ICON={
   taikhoan:'<circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5"/><circle cx="17" cy="8" r="2.5"/><path d="M16 13.6c2.2 0 3.9 1.3 4.5 3.9"/>',
   caidat:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   tknam:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M9.5 13l1.8 1.8 3.4-3.6"/><path d="M9.5 18h5"/>',
-  tkdv:'<path d="M4 20h16"/><path d="M6 16l4-5 3 3 5-7"/><path d="M15 7h3v3"/>'
+  tkdv:'<path d="M4 20h16"/><path d="M6 16l4-5 3 3 5-7"/><path d="M15 7h3v3"/>',
+  canam:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 17v-3M12 17v-5M16 17v-2"/>',
+  cndv:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="10" cy="14.5" r="1.6"/><path d="M13.5 13.5h3M13.5 16h3"/>'
 };
-const NAVL={bcdau:'Tổng hợp đầu tháng',bccuoi:'Tổng hợp cuối tháng'};
+const NAVL={bcdau:'Tổng hợp đầu tháng',bccuoi:'Tổng hợp cuối tháng',cndv:'Tổng hợp cả năm'};
 const LABEL={chuongtrinh:'Chương trình tháng',bcthang:'Báo cáo tháng',theodoi:'Theo dõi nhập liệu',phanquyen:'Phân quyền duyệt',tongquan:'Tổng quan',tqdv:'Tổng quan đơn vị',kpi:'KPI',ps:'KPI phát sinh',okr:'OKR',duyet:'Chờ duyệt',tonghop:'Tổng hợp & xếp loại',bcdau:'Tổng hợp đăng ký đầu tháng',bccuoi:'Tổng hợp kết quả cuối tháng',
-  giao:'Giao việc',thuvien:'Thư viện đầu việc',ky:'Kỳ & chốt tháng',taikhoan:'Tài khoản',caidat:'Cài đặt',tknam:'Tổng kết năm',tkdv:'Tổng kết năm đơn vị'};
+  giao:'Giao việc',thuvien:'Thư viện đầu việc',ky:'Kỳ & chốt tháng',taikhoan:'Tài khoản',caidat:'Cài đặt',tknam:'Tổng kết năm',tkdv:'Tổng kết năm đơn vị',canam:'Tổng hợp cả năm',cndv:'Tổng hợp cả năm đơn vị'};
 // Menu chia 2 nhóm lớn: "Của tôi" (việc của bản thân) và "Quản lý đơn vị" (duyệt, theo dõi, quản trị).
 // Người có cả 2 vai trò thấy thanh chuyển ở đầu menu; người chỉ có 1 vai trò thấy đúng nhóm của mình.
-const ME_VIEWS=['tongquan','chuongtrinh','bcthang','kpi','ps','okr','tknam'];
+const ME_VIEWS=['tongquan','canam','chuongtrinh','bcthang','kpi','ps','okr','tknam'];
 const hasBoth=u=>!!u.evaluated&&isApprover(u);
 const sideOf=v=>ME_VIEWS.includes(v)?'me':'org';
 const meHome=()=>thangDong()&&tnYear()?'tknam':'tongquan';
-function meGroups(){if(thangDong()&&tnYear())return [['Tổng kết năm',['tknam']]];return [['Tổng quan – Báo cáo',['tongquan','chuongtrinh','bcthang']],['Nhập liệu',['kpi','ps','okr']],...(tnYear()?[['Tổng kết năm',['tknam']]]:[])];}
-function orgGroups(u){const g=[['Tổng quan',['tqdv']],['Theo dõi & duyệt',['theodoi','duyet',...(u.isAdmin?['giao']:[])]],['Xếp loại & báo cáo',['tonghop','bcdau','bccuoi',...(tnYear()?['tkdv']:[])]]];
+function meGroups(){if(thangDong()&&tnYear())return [['Tổng kết năm',['tknam']]];return [['Tổng quan – Báo cáo',['tongquan','canam','chuongtrinh','bcthang']],['Nhập liệu',['kpi','ps','okr']],...(tnYear()?[['Tổng kết năm',['tknam']]]:[])];}
+function orgGroups(u){const g=[['Tổng quan',['tqdv']],['Theo dõi & duyệt',['theodoi','duyet',...(u.isAdmin?['giao']:[])]],['Xếp loại & báo cáo',['tonghop','bcdau','bccuoi','cndv',...(tnYear()?['tkdv']:[])]]];
   if(u.isAdmin)g.push(['Thiết lập hệ thống',['ky','phanquyen','thuvien','taikhoan','caidat']]);return g;}
 function navGroups(u){if(!isApprover(u))return meGroups();if(!u.evaluated)return orgGroups(u);return sideOf(S.view)==='me'?meGroups():orgGroups(u);}
 function allGroups(u){return [...(u.evaluated?meGroups():[]),...(isApprover(u)?orgGroups(u):[])];}
@@ -966,7 +968,7 @@ function shell(){
 function view(){
   if(meHome()==='tknam'&&ME_VIEWS.includes(S.view)&&S.view!=='tknam')S.view='tknam'; // đang tạm đóng kỳ tháng: phần "Của tôi" chỉ còn Tổng kết năm
   if(VC[S.view])return mine(S.view);
-  return ({chuongtrinh:ctView,bcthang:bcView,theodoi:tdView,phanquyen:pqView,tongquan:overview,tqdv:orgView,duyet:approvals,tonghop:summary,bcdau:reportDau,bccuoi:reportCuoi,giao:giaoView,thuvien:libView,ky:kyView,taikhoan:accounts,caidat:settingsView,tknam:tnView,tkdv:tnOrgView}[S.view]||(()=>''))();
+  return ({chuongtrinh:ctView,bcthang:bcView,theodoi:tdView,phanquyen:pqView,tongquan:overview,tqdv:orgView,duyet:approvals,tonghop:summary,bcdau:reportDau,bccuoi:reportCuoi,giao:giaoView,thuvien:libView,ky:kyView,taikhoan:accounts,caidat:settingsView,tknam:tnView,tkdv:tnOrgView,canam:()=>cnView(S.user),cndv:cnOrgView}[S.view]||(()=>''))();
 }
 
 // ================= TỔNG QUAN CÁ NHÂN =================
@@ -1327,6 +1329,107 @@ function reportCuoi(){
       ${its.map(i=>{const v=itemPts(i);return `<tr><td>${esc(uObj(i.owner).name)}</td><td>${esc(uObj(i.owner).to)}</td><td>${i.type==='OKR'?'OKR':i.src==='ps'?'KPI phát sinh':'KPI'}<div class="sub">${SRC[i.src]}</div></td><td>${esc(i.text)}</td><td>${statusCell(i)}</td><td class="dt">${fmtD(i.created)}</td><td class="dt">${fmt(i.approvedAt)}</td><td>${esc(i.approvedBy||'—')}</td><td class="n ${v<0?'neg':''}">${v?signed(v):'—'}</td></tr>`;}).join('')||'<tr><td colspan="9" class="empty">Chưa có việc nào được duyệt.</td></tr>'}
     </tbody></table></div></section>`;
 }
+
+// ================= TỔNG HỢP CẢ NĂM (gom KPI, OKR các tháng) =================
+// Chỉ đọc dữ liệu tháng, không ghi gì. Khác "Tổng kết năm" (phiếu chấm điểm cán bộ tự chọn việc).
+// Mỗi tháng tính như trang Tổng quan (calc); cả năm = cộng số việc, điểm lấy trung bình các tháng có dữ liệu.
+S.cn={y:'',to:'*',who:'',f:'all'};
+const cnYears=()=>[...new Set([...periods.map(p=>p.id.slice(0,4)),...items.map(i=>String(i.period||'').slice(0,4))].filter(y=>/^\d{4}$/.test(y)))].sort();
+const cnYear=()=>{const ys=cnYears(),cur=curP().slice(0,4);if(!ys.includes(S.cn.y))S.cn.y=ys.includes(cur)?cur:(ys.at(-1)||cur);return S.cn.y;};
+const cnRt=(uid,p)=>ratings[p+'|'+uid]||'';
+function cnCalc(uid,y){
+  const ps=[...new Set(items.filter(i=>i.owner===uid&&String(i.period).startsWith(y+'-')).map(i=>i.period))].sort();
+  const ms=ps.map(p=>{const c=calc(uid,p),its=items.filter(i=>i.owner===uid&&i.period===p);
+    return {p,open:isOpen(p),c,its,okrAll:its.filter(i=>i.type==='OKR').length,psAll:its.filter(i=>i.src==='ps').length,rt:cnRt(uid,p),pr:propose(c).code};});
+  const sum=f=>ms.reduce((s,m)=>s+f(m),0),k=ms.length,avg=f=>k?sum(f)/k:0;
+  const rt={};ms.forEach(m=>{if(m.rt)rt[m.rt]=(rt[m.rt]||0)+1;});
+  const best=ms.reduce((b,m)=>!b||m.c.all>b.c.all?m:b,null);
+  return {ms,k,n:sum(m=>m.c.n),done:sum(m=>m.c.done),vuot:sum(m=>m.c.vuot),miss:sum(m=>m.c.miss),cham:sum(m=>m.c.cham),left:sum(m=>m.open?m.c.left:0),
+    ps:sum(m=>m.c.ps),psAll:sum(m=>m.psAll),okrN:sum(m=>m.c.okrN),okrAll:sum(m=>m.okrAll),
+    kpi:avg(m=>m.c.kpi),okr:avg(m=>m.c.okr),all:avg(m=>m.c.all),rt,chot:ms.filter(m=>m.rt).length,best,openN:ms.filter(m=>m.open).length};
+}
+const cnRtText=r=>Object.keys(RT).filter(x=>r[x]).map(x=>`${r[x]} ${RTS[x]}`).join(' · ');
+const cnKind=i=>i.type==='OKR'?'OKR':i.src==='ps'?'KPI phát sinh':'KPI';
+const CN_F={all:['Tất cả việc',()=>true],kpi:['KPI (được giao, tự đăng ký)',i=>i.type==='KPI'&&i.src!=='ps'],ps:['KPI phát sinh',i=>i.src==='ps'],okr:['OKR',i=>i.type==='OKR'],
+  vuot:['Vượt chỉ tiêu',i=>i.type==='KPI'&&i.status==='duyet'&&i.level==='vuot'],khong:['Không hoàn thành',i=>i.status==='khongdat'],cham:['Chậm tiến độ',i=>i.type==='KPI'&&i.status==='duyet'&&i.cham]};
+const cnYearSel=()=>`<div class="field" style="flex:0 0 auto"><label for="cn-y">Năm</label><select id="cn-y">${cnYears().map(v=>`<option ${v===cnYear()?'selected':''}>${v}</option>`).join('')||`<option>${cnYear()}</option>`}</select></div>`;
+function cnView(uid){
+  const u=uObj(uid)||me(),y=cnYear(),c=cnCalc(u.id,y),other=u.id!==S.user,max=Math.max(90,...c.ms.map(m=>m.c.all));
+  const tile=(lbl,v,sub,cls='')=>`<div class="tile ${cls}"><span class="lbl">${lbl}</span><span class="v">${v}</span><span class="s">${sub}</span></div>`;
+  const ff=CN_F[S.cn.f]||CN_F.all,list=sortKpi(c.ms.flatMap(m=>m.its).filter(ff[1])).sort((a,b)=>a.period<b.period?-1:a.period>b.period?1:0);
+  const head=`<div class="head row" style="align-items:flex-end;justify-content:space-between;gap:12px"><div><h2>Tổng hợp cả năm ${esc(y)}${other?` · ${esc(u.name)}`:''}</h2>
+      <p>${other?`${esc(u.to)} · ${esc(u.cv||'')}. `:''}Gom KPI, OKR của các tháng trong năm. Điểm cả năm là <b>trung bình</b> các tháng có dữ liệu.${c.openN?` Có ${c.openN} tháng chưa chốt: số liệu tháng đó tạm tính.`:''}</p></div>
+    <div class="row" style="gap:8px;align-items:flex-end">${other?'<button class="btn" data-act="cn-back">← Về bảng đơn vị</button>':''}${cnYearSel()}<button class="btn" data-act="cn-xlsx" data-u="${u.id}" ${c.k?'':'disabled'}>Tải Excel</button></div></div>`;
+  if(!c.k)return head+`<div class="empty">Năm ${esc(y)} chưa có KPI, OKR nào${other?'':' của bạn'}.</div>`;
+  return `${head}
+  <section class="panel hero">
+    <div class="hl"><span class="lbl">Điểm trung bình tháng · năm ${esc(y)}</span><div class="big">${num(c.all)}</div>
+      <div class="eq">Phẩm chất <b>${num(PC)}</b> + KPI <b>${num(c.kpi)}</b> + OKR <b>${num(c.okr)}</b></div>
+      <div class="rt"><span class="sub" style="margin:0">${c.k} tháng có dữ liệu${c.best?` · cao nhất ${pLabel(c.best.p)}: ${num(c.best.c.all)} điểm`:''}</span></div></div>
+    <div class="hr"><p class="hint"><b>Xếp loại các tháng đã chốt:</b> ${c.chot?cnRtText(c.rt):'chưa có tháng nào được chốt'}.${c.k-c.chot?` Còn ${c.k-c.chot} tháng chưa chốt xếp loại.`:''}</p>
+      ${c.left?`<p class="warnline">Còn ${c.left} KPI chưa hoàn thành ở các tháng chưa chốt.</p>`:''}</div>
+  </section>
+  <section class="tiles" aria-label="Tổng số việc cả năm">
+    ${tile('KPI hoàn thành',`${c.done}/${c.n}`,'KPI được giao và tự đăng ký','tg')}
+    ${tile('Vượt chỉ tiêu',c.vuot,'Chỉ ghi nhận, không cộng điểm','tp')}
+    ${tile('Không hoàn thành',c.miss,c.miss?'Mỗi việc bị trừ 2 lần điểm TB của tháng đó':'Không có',c.miss?'alert':'tb0')}
+    ${tile('Chậm tiến độ',c.cham,c.cham?'Mỗi việc bị trừ 1/3 điểm TB':'Không có',c.cham?'tw':'')}
+    ${tile('KPI phát sinh',`${c.ps}/${c.psAll}`,'Hoàn thành / đã nhập','tp')}
+    ${tile('OKR',`${c.okrN}/${c.okrAll}`,'Hoàn thành / đã đăng ký','tm')}
+    ${tile('Điểm KPI TB',num(c.kpi),'Trung bình các tháng','tp')}
+    ${tile('Điểm OKR TB',num(c.okr),'Trung bình các tháng','tm')}
+  </section>
+  <section class="panel"><div class="toolbar"><h3 class="h3">Từng tháng</h3></div>
+    <div class="tw"><table class="wide"><thead><tr><th>Tháng</th><th class="n">Số KPI</th><th class="n">Hoàn thành</th><th class="n">Vượt</th><th class="n">Chậm</th><th class="n">Không HT</th><th class="n">Phát sinh</th><th class="n">OKR</th><th class="n">Điểm KPI</th><th class="n">Điểm OKR</th><th class="n">Tổng điểm</th><th>Xếp loại</th></tr></thead><tbody>
+    ${c.ms.map(m=>`<tr><td class="nowrap"><b>${pLabel(m.p)}</b>${m.open?'<div class="sub">chưa chốt · tạm tính</div>':''}</td><td class="n">${m.c.n}</td><td class="n">${m.c.done}</td><td class="n">${m.c.vuot}</td><td class="n ${m.c.cham?'neg':''}">${m.c.cham}</td><td class="n ${m.c.miss?'neg':''}">${m.c.miss}</td><td class="n">${m.c.ps}/${m.psAll}</td><td class="n">${m.c.okrN}/${m.okrAll}</td><td class="n">${num(m.c.kpi)}</td><td class="n">${num(m.c.okr)}</td><td class="n"><b>${num(m.c.all)}</b></td>
+      <td>${m.rt?`<span class="chip c-${m.rt}">${RTS[m.rt]}</span>`:`<span class="chip c-${m.pr}" style="opacity:.6">${RTS[m.pr]}</span><div class="sub">dự kiến</div>`}</td></tr>`).join('')}
+    <tr style="border-top:2px solid var(--line)"><td><b>Cả năm</b><div class="sub">${c.k} tháng</div></td><td class="n"><b>${c.n}</b></td><td class="n"><b>${c.done}</b></td><td class="n"><b>${c.vuot}</b></td><td class="n"><b>${c.cham}</b></td><td class="n"><b>${c.miss}</b></td><td class="n"><b>${c.ps}/${c.psAll}</b></td><td class="n"><b>${c.okrN}/${c.okrAll}</b></td><td class="n"><b>${num(c.kpi)}</b><div class="sub">TB</div></td><td class="n"><b>${num(c.okr)}</b><div class="sub">TB</div></td><td class="n"><b class="tot">${num(c.all)}</b><div class="sub">TB</div></td><td>${c.chot?cnRtText(c.rt):'—'}</td></tr>
+    </tbody></table></div></section>
+  <div class="grid2">
+    <section class="panel"><div class="toolbar"><h3 class="h3">Điểm các tháng</h3></div>
+      <ul class="mbars">${c.ms.map(m=>{const f=m.rt||m.pr;return `<li><span class="ml">${pLabel(m.p).replace('Tháng ','T')}${m.open?'<small>tạm tính</small>':''}</span><span class="mt"><i style="width:${m.c.all/max*100}%"></i></span><b>${num(m.c.all)}</b><span class="chip c-${f}" ${m.rt?'':'style="opacity:.6" title="Dự kiến, chưa chốt"'}>${RTS[f]}</span></li>`;}).join('')}</ul></section>
+    <section class="panel"><div class="toolbar"><h3 class="h3">OKR trong năm</h3></div>
+      <ul class="todo">${c.ms.flatMap(m=>m.its.filter(i=>i.type==='OKR')).map(i=>{const v=itemPts(i);return `<li><div><div>${esc(i.text)}</div><div class="sub">${pLabel(i.period)}</div></div><div class="n">${statusCell(i)}${v?`<div style="font-weight:600">${signed(v)}</div>`:''}</div></li>`;}).join('')||'<li class="sub">Chưa có OKR nào.</li>'}</ul></section>
+  </div>
+  <section class="panel"><div class="toolbar"><h3 class="h3">Chi tiết từng việc</h3><div class="spacer"></div>
+      <select id="cn-f" aria-label="Lọc loại việc">${Object.keys(CN_F).map(k=>`<option value="${k}" ${S.cn.f===k?'selected':''}>${CN_F[k][0]}</option>`).join('')}</select><span class="sub" style="margin:0">${list.length} việc</span></div>
+    <div class="tw"><table><thead><tr><th>Tháng</th><th>Loại</th><th>Nội dung</th><th>Kết quả</th><th class="n">Điểm</th></tr></thead><tbody>
+    ${list.map(i=>{const v=itemPts(i);return `<tr><td class="nowrap">${pLabel(i.period)}</td><td>${cnKind(i)}<div class="sub">${SRC[i.src]}</div></td><td>${esc(i.text)}${i.ketQua?`<div class="sub">Kết quả: ${esc(i.ketQua)}</div>`:''}</td><td>${statusCell(i)}</td><td class="n ${v<0?'neg':''}">${v?signed(v):'—'}</td></tr>`;}).join('')||'<tr><td colspan="5" class="empty">Không có việc nào.</td></tr>'}
+    </tbody></table></div></section>
+  <p class="formula">Mỗi tháng tính như trang Tổng quan: Tổng điểm = Phẩm chất (${PC}) + Điểm KPI + Điểm OKR. Cả năm: số việc cộng dồn các tháng; điểm lấy trung bình các tháng có KPI hoặc OKR. Xếp loại "dự kiến" (mờ) là đề xuất của hệ thống ở tháng chưa được chốt.</p>`;
+}
+// Bảng cả đơn vị (QTV + người duyệt: những người mình phụ trách)
+function cnRows(){const y=cnYear(),f=S.cn.to;
+  return scope().filter(u=>u.active!==false&&(f==='*'||u.to===f)).map(u=>({u,c:cnCalc(u.id,y)})).sort((a,b)=>String(a.u.to).localeCompare(String(b.u.to),'vi')||b.c.all-a.c.all);}
+function cnOrgView(){
+  if(S.cn.who&&scope().some(u=>u.id===S.cn.who))return cnView(S.cn.who);
+  const y=cnYear(),rows=cnRows(),tos=[...new Set(scope().map(u=>u.to))].sort((a,b)=>String(a).localeCompare(String(b),'vi'));
+  return `<div class="head row" style="align-items:flex-end;justify-content:space-between;gap:12px"><div><h2>Tổng hợp cả năm ${esc(y)} · đơn vị</h2><p>${me().isAdmin?'Toàn đơn vị':'Những người bạn phụ trách'}. Gom KPI, OKR các tháng; điểm là trung bình các tháng có dữ liệu. Bấm "Xem" để xem từng người.</p></div>
+    <div class="row" style="gap:8px;align-items:flex-end">${cnYearSel()}<button class="btn pri" data-act="cn-xlsxall">Tải Excel</button></div></div>
+  <section class="panel"><div class="toolbar">${tos.length>1?`<select id="cn-to" aria-label="Lọc theo nhóm"><option value="*">Tất cả nhóm</option>${tos.map(t=>`<option value="${esc(t)}" ${S.cn.to===t?'selected':''}>${esc(t)}</option>`).join('')}</select>`:''}
+    <span class="sub" style="margin:0">${rows.filter(r=>r.c.k).length}/${rows.length} người có dữ liệu năm ${esc(y)}</span></div>
+  <div class="tw"><table class="wide"><thead><tr><th>TT</th><th>Cán bộ</th><th class="n">Số tháng</th><th class="n">KPI hoàn thành</th><th class="n">Vượt</th><th class="n">Không HT</th><th class="n">Chậm</th><th class="n">Phát sinh</th><th class="n">OKR</th><th class="n">Điểm TB tháng</th><th>Xếp loại các tháng đã chốt</th><th></th></tr></thead><tbody>
+  ${rows.map((r,k)=>`<tr><td>${k+1}</td><td>${esc(r.u.name)}<div class="sub">${esc(r.u.to)} · ${esc(r.u.cv||'')}</div></td><td class="n">${r.c.k||'—'}</td><td class="n">${r.c.n?`${r.c.done}/${r.c.n}`:'—'}</td><td class="n">${r.c.vuot}</td><td class="n ${r.c.miss?'neg':''}">${r.c.miss}</td><td class="n ${r.c.cham?'neg':''}">${r.c.cham}</td><td class="n">${r.c.ps}</td><td class="n">${r.c.okrN}/${r.c.okrAll}</td><td class="n"><b>${r.c.k?num(r.c.all):'—'}</b></td><td>${r.c.chot?cnRtText(r.c.rt):'<span class="sub">Chưa chốt tháng nào</span>'}</td>
+    <td>${r.c.k?`<button class="btn sm" data-act="cn-who" data-u="${r.u.id}">Xem</button>`:'<span class="chip c-chua">Chưa có</span>'}</td></tr>`).join('')||'<tr><td colspan="12" class="empty">Không có cán bộ.</td></tr>'}
+  </tbody></table></div></section>`;
+}
+const cnHd=['Tháng','Số KPI','Hoàn thành','Vượt','Chậm tiến độ','Không hoàn thành','KPI phát sinh HT','KPI phát sinh đã nhập','OKR HT','OKR đã đăng ký','Điểm KPI','Điểm OKR','Tổng điểm','Xếp loại','Trạng thái'];
+const cnR2=v=>Math.round(v*100)/100;
+const cnMonthRow=m=>[pLabel(m.p),m.c.n,m.c.done,m.c.vuot,m.c.cham,m.c.miss,m.c.ps,m.psAll,m.c.okrN,m.okrAll,cnR2(m.c.kpi),cnR2(m.c.okr),cnR2(m.c.all),m.rt?RT[m.rt]:RT[m.pr]+' (dự kiến)',m.open?'Chưa chốt, tạm tính':'Đã chốt'];
+function cnXlsx(uid){if(!window.PizZip){toast('Chưa tải được thư viện tạo file. Kiểm tra mạng rồi thử lại.');render();return;}
+  const u=uObj(uid),y=cnYear(),c=cnCalc(uid,y),cell=v=>({v,s:0}),bold=v=>({v,s:1});
+  const s1=[[{v:`Tổng hợp cả năm ${y}: ${u.name}`,s:2}],[{v:`${u.to} · ${u.cv||''}`,s:0}],cnHd.map(bold),...c.ms.map(m=>cnMonthRow(m).map(cell)),
+    ['Cả năm (điểm: trung bình)',c.n,c.done,c.vuot,c.cham,c.miss,c.ps,c.psAll,c.okrN,c.okrAll,cnR2(c.kpi),cnR2(c.okr),cnR2(c.all),cnRtText(c.rt),`${c.k} tháng`].map(bold)];
+  const its=c.ms.flatMap(m=>sortKpi(m.its));
+  const s2=[[{v:`Chi tiết từng việc năm ${y}: ${u.name}`,s:2}],['Tháng','Loại','Nguồn','Nội dung','Chỉ tiêu','Kết quả thực hiện','Kết quả','Điểm'].map(bold),
+    ...its.map(i=>[pLabel(i.period),cnKind(i),SRC[i.src],i.text,i.chiTieu||'',i.ketQua||'',lvWord(i),cnR2(itemPts(i))].map(cell))];
+  saveFile(`TongHopCaNam_${y}_${uid}.xlsx`,xlsxBlob([{name:'Tung thang',rows:s1},{name:'Chi tiet viec',rows:s2}]));}
+function cnXlsxAll(){if(!window.PizZip){toast('Chưa tải được thư viện tạo file. Kiểm tra mạng rồi thử lại.');render();return;}
+  const y=cnYear(),rows=cnRows(),cell=v=>({v,s:0}),bold=v=>({v,s:1});
+  const s1=[[{v:`Tổng hợp cả năm ${y}`,s:2}],['TT','Họ và tên','Nhóm','Chức vụ','Số tháng có dữ liệu','Số KPI','KPI hoàn thành','Vượt','Chậm tiến độ','Không hoàn thành','KPI phát sinh HT','OKR HT','OKR đã đăng ký','Điểm KPI TB','Điểm OKR TB','Tổng điểm TB','Xếp loại các tháng đã chốt'].map(bold),
+    ...rows.map((r,k)=>[k+1,r.u.name,r.u.to,r.u.cv||'',r.c.k,r.c.n,r.c.done,r.c.vuot,r.c.cham,r.c.miss,r.c.ps,r.c.okrN,r.c.okrAll,cnR2(r.c.kpi),cnR2(r.c.okr),cnR2(r.c.all),cnRtText(r.c.rt)].map(cell))];
+  const s2=[[{v:`Từng tháng năm ${y}`,s:2}],['Họ và tên','Nhóm',...cnHd].map(bold),...rows.flatMap(r=>r.c.ms.map(m=>[r.u.name,r.u.to,...cnMonthRow(m)].map(cell)))];
+  saveFile(`TongHopCaNam_${y}_DonVi.xlsx`,xlsxBlob([{name:'Ca nam',rows:s1},{name:'Tung thang',rows:s2}]));}
 
 // ================= QTV: GIAO VIỆC =================
 const evalUsers=()=>users.filter(u=>u.evaluated&&u.active);
@@ -2370,7 +2473,11 @@ document.addEventListener('click',e=>{
       b.querySelector('svg').innerHTML=show?EYE_OFF:EYE_ON;const l=show?'Ẩn mật khẩu':'Hiện mật khẩu';b.title=l;b.setAttribute('aria-label',l);inp.focus();return;}
     case 'logout':{const tk=API.token;flushSync().finally(()=>call('logout',tk).catch(()=>{}));clearSession();}
       Object.assign(S,{user:null,itemOpen:null,itemD:{},addUser:false,dlSeen:{},giaoOpen:false,giaoMenu:false,editing:null,confirmDel:null,reasonFor:null,loginErr:'',menu:false,editUser:null,chot:null,revoke:null});S.sel.clear();S.qsel.clear();break;
-    case 'nav':Object.assign(S,{setModal:null,setDel:null,view:b.dataset.v,giaoMenu:false,itemOpen:null,addUser:false,editUser:null,editing:null,confirmDel:null,reasonFor:null,menu:false,chot:null,revoke:null,tdCopy:''});if(b.dataset.v==='theodoi'&&pObj(curP()))S.period=curP();if(b.dataset.v==='tonghop'){const last=periods.filter(x=>x.id<curP()).at(-1);if(last)S.period=last.id;}window.scrollTo(0,0);if(Date.now()-API.lastLoad>60000)setTimeout(()=>refreshData(true),50);break;
+    case 'nav':Object.assign(S,{setModal:null,setDel:null,view:b.dataset.v,giaoMenu:false,itemOpen:null,addUser:false,editUser:null,editing:null,confirmDel:null,reasonFor:null,menu:false,chot:null,revoke:null,tdCopy:''});if(b.dataset.v==='theodoi'&&pObj(curP()))S.period=curP();if(b.dataset.v==='cndv')S.cn.who='';if(b.dataset.v==='tonghop'){const last=periods.filter(x=>x.id<curP()).at(-1);if(last)S.period=last.id;}window.scrollTo(0,0);if(Date.now()-API.lastLoad>60000)setTimeout(()=>refreshData(true),50);break;
+    case 'cn-who':S.cn.who=b.dataset.u;S.cn.f='all';window.scrollTo(0,0);break;
+    case 'cn-back':S.cn.who='';window.scrollTo(0,0);break;
+    case 'cn-xlsx':cnXlsx(b.dataset.u);return;
+    case 'cn-xlsxall':cnXlsxAll();return;
     case 'side':{const s=b.dataset.s;const v=(S.lastV&&S.lastV[s])||(s==='me'?meHome():'tqdv');Object.assign(S,{view:v,editing:null,confirmDel:null,menu:false,tdCopy:''});window.scrollTo(0,0);break;}
     case 'tqgo':{const d=b.closest('[data-v]').dataset;Object.assign(S,{view:d.v,editing:null,confirmDel:null,menu:false});
       if(d.p)S.period=d.p;if(d.f!=null){S.tdF=d.f;S.tdMsg='';}if(d.to!=null)S.tdTo=d.to;if(d.v==='theodoi')S.tdQ='';window.scrollTo(0,0);break;}
@@ -2527,6 +2634,9 @@ document.addEventListener('change',e=>{
   if(t.id==='lib-o'){S.libO=t.value;S.libG='*';render();return;}
   if(t.id==='lib-g'){S.libG=t.value;render();return;}
   if(t.id==='th-to'){S.thTo=t.value;render();return;}
+  if(t.id==='cn-y'){S.cn.y=t.value;render();return;}
+  if(t.id==='cn-to'){S.cn.to=t.value;render();return;}
+  if(t.id==='cn-f'){S.cn.f=t.value;render();return;}
   if(t.id==='rp-period'){S.rep.period=t.value;render();return;}
   if(t.id==='rp-to'){S.rep.to=t.value;S.rep.who='*';render();return;}
   if(t.id==='rp-who'){S.rep.who=t.value;render();return;}
