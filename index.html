@@ -1085,7 +1085,7 @@ function orgView(){
   const todo=[];
   if(q)todo.push([`Còn <b>${q}</b> việc chờ đồng chí duyệt`,'Mở Chờ duyệt',go('duyet')]);
   if(open&&nok)todo.push([`<b>${nok}</b> người chưa đăng ký KPI ${pLabel(p)}`,'Lọc và nhắc',go('theodoi',`data-f="nokpi" data-to="*" data-p="${p}"`)]);
-  if(ret)todo.push([`<b>${ret}</b> việc bị trả lại, cán bộ chưa sửa xong`,'Xem theo dõi',go('theodoi',`data-f="all" data-to="*" data-p="${p}"`)]);
+  if(ret)todo.push([`<b>${ret}</b> việc bị trả lại, cán bộ chưa sửa xong`,'Xem theo dõi',go('theodoi',`data-f="tralai" data-to="*" data-p="${p}"`)]);
   lateP.forEach(x=>todo.push([`${pLabel(x.id)} đã hết tháng nhưng chưa chốt`,'Mở Kỳ & chốt tháng',go('ky')]));
   const teams=[...new Set(all.map(r=>r.x.to))].sort((a,b)=>a.localeCompare(b,'vi')).map(t=>{const rs=all.filter(r=>r.x.to===t);
     return {t,n:rs.length,k:rs.filter(r=>r.dk).length,o:rs.filter(r=>r.okr).length,pend:rs.reduce((s,r)=>s+r.pend,0)};});
@@ -1100,7 +1100,7 @@ function orgView(){
       ${tile('Đã đăng ký KPI',`${hasK}/${N}`,nok?`${nok} người chưa đăng ký`:'Đã đủ',go('theodoi',`data-f="haskpi" data-to="*" data-p="${p}"`),nok?'':'tg')}
       ${tile('Đã đăng ký OKR',`${hasO}/${N}`,'OKR không bắt buộc',go('theodoi',`data-f="hasokr" data-to="*" data-p="${p}"`))}
       ${tile('Chờ duyệt',q,q?'Bấm để duyệt':'Không có việc chờ',go('duyet'),q?'warnt':'')}
-      ${tile('Bị trả lại',ret,ret?'Cán bộ cần sửa, gửi lại':'Không có',go('theodoi',`data-f="all" data-to="*" data-p="${p}"`),ret?'alert':'')}
+      ${tile('Bị trả lại',ret,ret?'Cán bộ cần sửa, gửi lại':'Không có',go('theodoi',`data-f="tralai" data-to="*" data-p="${p}"`),ret?'alert':'')}
     </section>
     <div class="grid2">
       <section class="panel"><div class="toolbar"><h3 class="h3">Việc cần làm ngay</h3></div>
@@ -1533,7 +1533,8 @@ function tdRows(p){
     const dk=its.filter(i=>i.type==='KPI'&&i.src==='dk').length,giao=its.filter(i=>i.type==='KPI'&&i.src==='giao').length,okr=its.filter(i=>i.type==='OKR').length;
     const last=its.filter(i=>i.src!=='giao').map(i=>i.created).sort().at(-1)||'';
     const rem=reminders.filter(r=>r.uid===x.id&&r.period===p).at(-1);
-    return {x,dk,giao,okr,n:its.length,reported:its.filter(i=>i.status!=='chua').length,pend:its.filter(i=>i.status==='cho').length,last,rem,st:!dk?'nokpi':!okr?'nookr':'ok'};});
+    const retIts=its.filter(i=>i.status==='chua'&&i.reason);
+    return {x,dk,giao,okr,n:its.length,reported:its.filter(i=>i.status!=='chua').length,pend:its.filter(i=>i.status==='cho').length,ret:retIts.length,retIts,last,rem,st:!dk?'nokpi':!okr?'nookr':'ok'};});
 }
 const TDST={nokpi:['Chưa đăng ký KPI','c-khongdat'],nookr:['Chưa có OKR','c-cho'],ok:['Đã nhập đủ','c-duyet']};
 function tdView(){
@@ -1557,14 +1558,14 @@ function tdView(){
       <div class="toolbar">
         <input type="search" class="search" id="td-q" placeholder="Tìm cán bộ…" value="${esc(S.tdQ)}" aria-label="Tìm cán bộ">
         ${tos.length>1?`<select id="td-to" aria-label="Lọc nhóm"><option value="*">Tất cả nhóm</option>${tos.map(t=>`<option ${S.tdTo===t?'selected':''}>${esc(t)}</option>`).join('')}</select>`:''}
-        <select id="td-f" aria-label="Lọc tình trạng">${[['all','Tất cả'],['haskpi','Đã đăng ký KPI'],['nokpi','Chưa đăng ký KPI'],['hasokr','Đã đăng ký OKR'],['nookr','Chưa có OKR'],['ok','Đã nhập đủ']].map(([k,l])=>`<option value="${k}" ${S.tdF===k?'selected':''}>${l}</option>`).join('')}</select>
+        <select id="td-f" aria-label="Lọc tình trạng">${[['all','Tất cả'],['haskpi','Đã đăng ký KPI'],['nokpi','Chưa đăng ký KPI'],['hasokr','Đã đăng ký OKR'],['nookr','Chưa có OKR'],['ok','Đã nhập đủ'],['tralai','Có việc bị trả lại']].map(([k,l])=>`<option value="${k}" ${S.tdF===k?'selected':''}>${l}</option>`).join('')}</select>
         <div class="spacer"></div>
         <button class="btn sm" data-act="td-pickmiss">Chọn người chưa nhập</button>
       </div>
       <div class="tw"><table class="tdt"><thead><tr><th class="cb"><input type="checkbox" data-act="td-selall" ${rows.length&&nSel===rows.length?'checked':''} aria-label="Chọn tất cả"></th>
         <th>Cán bộ</th><th>Tình trạng</th><th class="n">KPI giao</th><th class="n">KPI tự ĐK</th><th class="n">OKR</th><th class="n">Đã báo HT</th><th class="n">Chờ duyệt</th><th>Nhập gần nhất</th><th>Chương trình</th><th>Nhắc gần nhất</th></tr></thead><tbody>
       ${rows.map(r=>`<tr class="${S.tdSel.has(r.x.id)?'on':''}"><td class="cb"><input type="checkbox" data-act="td-sel" data-u="${r.x.id}" ${S.tdSel.has(r.x.id)?'checked':''} aria-label="Chọn ${esc(r.x.name)}"></td>
-        <td>${esc(r.x.name)}<div class="sub">${esc(r.x.to)} · ${esc(r.x.cv)}</div></td><td><span class="chip ${TDST[r.st][1]}">${TDST[r.st][0]}</span></td>
+        <td>${esc(r.x.name)}<div class="sub">${esc(r.x.to)} · ${esc(r.x.cv)}</div>${S.tdF==='tralai'?r.retIts.map(i=>`<div class="sub">• ${esc(i.text)} · <span class="neg">Lý do: ${esc(i.reason)}</span></div>`).join(''):''}</td><td><span class="chip ${TDST[r.st][1]}">${TDST[r.st][0]}</span>${r.ret?` <span class="chip c-tralai" title="${esc(r.retIts.map(i=>i.text+' — '+i.reason).join('\n'))}">${r.ret} bị trả lại</span>`:''}</td>
         <td class="n">${r.giao}</td><td class="n ${r.dk?'':'neg'}"><b>${r.dk}</b></td><td class="n ${r.okr?'':'warnc'}">${r.okr}</td>
         <td class="n">${r.reported}/${r.n}</td><td class="n">${r.pend?`<span class="chip c-cho">${r.pend}</span>`:'—'}</td>
         <td class="dt">${r.last?fmt(r.last):'Chưa nhập'}</td><td>${plans[repKey(r.x.id,p)]?.status==='danop'?'<span class="chip c-duyet">Đã nộp</span>':'<span class="chip c-chua">Chưa nộp</span>'}</td>
@@ -1582,7 +1583,7 @@ function tdView(){
     </section>`;
 }
 // Lọc theo tình trạng, nhóm, ô tìm kiếm đang chọn (dùng chung cho bảng, sao chép, gửi nhắc)
-function tdFilter(all){let rows=all;const F={nookr:r=>!r.okr,hasokr:r=>r.okr>0,haskpi:r=>r.dk>0};
+function tdFilter(all){let rows=all;const F={nookr:r=>!r.okr,hasokr:r=>r.okr>0,haskpi:r=>r.dk>0,tralai:r=>r.ret>0};
   if(S.tdF!=='all')rows=rows.filter(F[S.tdF]||(r=>r.st===S.tdF));
   if(S.tdTo!=='*')rows=rows.filter(r=>r.x.to===S.tdTo);
   const q=norm(S.tdQ);if(q)rows=rows.filter(r=>norm(r.x.name+' '+r.x.id+' '+r.x.to).includes(q));
@@ -1593,6 +1594,7 @@ function tdPicked(p){return tdFilter(tdRows(p)).filter(r=>S.tdSel.has(r.x.id));}
 function tdDefMsg(p){const ld=settings.lockDay?fmt(lockDate(p)):'';
   if(S.tdF==='nokpi')return `Đề nghị đồng chí đăng ký KPI ${pLabel(p)}${ld?` trước hạn chốt ${ld}`:''}.`;
   if(S.tdF==='nookr')return `Đề nghị đồng chí đăng ký OKR ${pLabel(p)}.`;
+  if(S.tdF==='tralai')return `Đề nghị đồng chí sửa và gửi lại các việc bị trả lại ${pLabel(p)}.`;
   return `Đề nghị đồng chí đăng ký KPI, OKR ${pLabel(p)}${ld?` (KPI trước hạn chốt ${ld})`:''}.`;}
 // Lời nhắc người dùng tự gõ thì giữ, còn trùng câu mặc định thì không lưu (để đổi bộ lọc là đổi câu)
 function tdKeepMsg(){const v=($('#td-msg')?.value||'').trim();S.tdMsg=v===tdDefMsg(S.period)?'':v;}
@@ -1600,6 +1602,7 @@ function tdKeepMsg(){const v=($('#td-msg')?.value||'').trim();S.tdMsg=v===tdDefM
 function tdByTeam(ppl){const m=new Map();ppl.forEach(r=>{const t=r.x.to||'Chưa có nhóm';if(!m.has(t))m.set(t,[]);m.get(t).push(r);});
   return [...m.keys()].sort((a,b)=>a.localeCompare(b,'vi')).map(t=>`${t}:\n`+m.get(t).sort((a,b)=>a.x.name.localeCompare(b.x.name,'vi')).map((r,i)=>`${i+1}. ${r.x.name}`).join('\n')).join('\n');}
 function tdCopyText(){const p=S.period,msg=($('#td-msg')?.value||'').trim();
+  if(S.tdF==='tralai'){const ppl=tdPicked(p).filter(r=>r.ret);return `${msg}\nDanh sách (${ppl.length} đ/c):\n\n${tdByTeam(ppl)}`;}
   const ppl=tdPicked(p).filter(r=>!r.dk||!r.okr); // bỏ người đã nhập đủ
   if(S.tdF==='nokpi'||S.tdF==='nookr')return `${msg}\nDanh sách (${ppl.length} đ/c):\n\n${tdByTeam(ppl)}`;
   const parts=[['Chưa đăng ký cả KPI và OKR',ppl.filter(r=>!r.dk&&!r.okr)],['Chưa đăng ký KPI',ppl.filter(r=>!r.dk&&r.okr)],['Chưa có OKR',ppl.filter(r=>r.dk&&!r.okr)]].filter(x=>x[1].length);
