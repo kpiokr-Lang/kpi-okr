@@ -621,15 +621,18 @@ const uObj=id=>users.find(u=>u.id===id);
 // Mã duy nhất cho bản ghi mới (nhiều người cùng nhập không bị trùng)
 const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function newItem(owner,period,type,src,text,o={}){const it={id:newId('m'),owner,period,type,src,text,status:'chua',note:'',reason:'',level:null,coef:null,assignId:null,chiTieu:'',ketQua:'',sanPham:'',spDuKien:'',yeuCau:'Trong tháng',thoiGian:'Trong tháng',created:nowISO(),doneAt:'',approvedAt:'',approvedBy:'',...o};items.push(it);return it;}
-function applyAssign(a,pid,at){if(a.periods.includes(pid))return 0;a.periods.push(pid);let n=0;
-  a.recipients.forEach(uid=>{if(uObj(uid)?.active){newItem(uid,pid,a.type,'giao',a.text,{assignId:a.id,created:at,chiTieu:a.chiTieu||''});n++;}});return n;}
+// Việc do tổ trưởng, nhóm trưởng giao: chỉ giao cho người còn thuộc tổ, nhóm của họ ở tháng đó (người đã chuyển nhóm thì thôi)
+function applyAssign(a,pid,at){if(a.periods.includes(pid))return 0;a.periods.push(pid);let n=0;const by=uObj(a.by);
+  a.recipients.forEach(uid=>{if(uObj(uid)?.active&&(!by||by.isAdmin||inScope(uid,pid,by))){newItem(uid,pid,a.type,'giao',a.text,{assignId:a.id,created:at,chiTieu:a.chiTieu||''});n++;}});return n;}
 function makeAssign(type,text,pid,recipients,repeat,at,by,chiTieu=''){const a={id:newId('a'),type,text,repeat,periods:[],recipients:[...recipients],at,by,chiTieu};assigns.push(a);applyAssign(a,pid,at);return a;}
 function openPeriod(pid){if(periods.some(p=>p.id===pid))return -1;periods.push({id:pid,state:'open'});periods.sort((a,b)=>a.id<b.id?-1:1);return autoRepeat();}
 // Kỳ được mở sẵn nhiều tháng, nên việc "Lặp hằng tháng" chỉ tự giao cho tháng này và tháng sau (để cán bộ đăng ký trước).
-// Chỉ chạy ở máy QTV (cán bộ không nhận danh sách việc giao), ngay sau khi nạp dữ liệu mới.
+// Chạy ở máy người giao (tổ trưởng, nhóm trưởng: việc mình giao; QTV: việc QTV giao và việc của người không còn quyền giao),
+// ngay sau khi nạp dữ liệu mới. Cán bộ không nhận danh sách việc giao.
 const addMonth=(pid,k)=>{const [y,m]=pid.split('-').map(Number),t=y*12+m-1+k;return `${Math.floor(t/12)}-${pad(t%12+1)}`;};
+const myRepeat=a=>{if(!S.user)return false;if(a.by===S.user)return true;const u=me(),by=uObj(a.by);return !!u&&u.isAdmin&&(!by||by.isAdmin||!by.active||!isApprover(by));};
 function autoRepeat(){if(settings.tamDongThang)return 0;const cur=nowISO().slice(0,7),nx=addMonth(cur,1);let n=0;
-  assigns.filter(a=>a.repeat&&a.periods.length).forEach(a=>{const first=a.periods.slice().sort()[0];
+  assigns.filter(a=>a.repeat&&a.periods.length&&myRepeat(a)).forEach(a=>{const first=a.periods.slice().sort()[0];
     periods.filter(p=>p.state==='open'&&p.id>first&&p.id>=cur&&p.id<=nx).forEach(p=>n+=applyAssign(a,p.id,`${p.id}-01 00:00`));});
   return n;}
 
@@ -681,8 +684,10 @@ function applyData(d){
   autoRepeat();} // việc lặp mới giao (nếu có) được lưu ở lần đồng bộ kế tiếp
 function clearSession(){API.token=null;API.queue=[];TK.clear();applyData({});}
 function enterApp(uid){const x=uObj(uid),cur=nowISO().slice(0,7);
-  const per=pObj(cur)?cur:(periods.filter(p=>p.id<=cur).at(-1)?.id||periods[0]?.id||cur),last=periods.filter(p=>p.id<cur).at(-1)?.id||per;
-  Object.assign(S,{user:uid,loginErr:'',loginBusy:false,view:!x.evaluated?(isApprover(x)?'tqdv':'giao'):hasBoth(x)&&sideGet()==='org'?'tqdv':meHome(),lastV:null,period:per,thTo:'*',rep:{period:last,to:'*',who:'*'}});S.giao.period=per;
+  // Mọi trang có chọn tháng (cả báo cáo) mặc định mở tháng hiện tại; vẫn chọn tháng khác được
+  const per=pObj(cur)?cur:(periods.filter(p=>p.id<=cur).at(-1)?.id||periods[0]?.id||cur);
+  Object.assign(S,{user:uid,loginErr:'',loginBusy:false,view:!x.evaluated?(isApprover(x)?'tqdv':'giao'):hasBoth(x)&&sideGet()==='org'?'tqdv':meHome(),lastV:null,period:per,thTo:'*',rep:{period:per,to:'*',who:'*'}});S.giao.period=per;
+  autoRepeat();
   toast(`Xin chào ${x.name}.`);render();}
 // Nạp lại dữ liệu mới nhất (người khác vừa duyệt, vừa giao việc…) khi không có thay đổi đang chờ lưu
 function refreshData(force){if(!API.token||API.busy||API.queue.length||diffChanges().length)return;
@@ -726,7 +731,13 @@ const regLocked=pid=>!!settings.lockDay&&nowISO().slice(0,10)>lockDate(pid); // 
 const SRC={giao:'Được giao',dk:'Tự đăng ký',ps:'Phát sinh'};
 const RT={HTXS:'Hoàn thành xuất sắc',HTT:'Hoàn thành tốt',HTNV:'Hoàn thành nhiệm vụ',KHT:'Không hoàn thành nhiệm vụ'};
 const LV={dat:'Đạt chỉ tiêu',vuot:'Vượt chỉ tiêu'};
-const roleOf=u=>u.isAdmin?'Quản trị viên':u.role==='ql'?'Quản lý':'Cán bộ';
+// Vai trò (08/12/2026): Quản trị viên (isAdmin) > Tổ trưởng (tt) > Nhóm trưởng (nt) > Cán bộ (cb). 'ql' cũ coi như Nhóm trưởng.
+const ROLES={cb:'Cán bộ',nt:'Nhóm trưởng',tt:'Tổ trưởng'};
+const roleKey=u=>{const r=(u&&u.role)||'cb';return r==='ql'?'nt':ROLES[r]?r:'cb';};
+const roleOf=u=>u.isAdmin?'Quản trị viên':ROLES[roleKey(u)];
+const toName=t=>t||'Chưa có nhóm';
+// Dòng mô tả phạm vi ở đầu các trang quản lý
+const scopeText=()=>{const u=me(),m=memberAt(u,curP());return u.isAdmin?'Toàn đơn vị':roleKey(u)==='tt'?'Cả '+(m.toCT||'tổ'):roleKey(u)==='nt'?'Thành viên '+toName(m.to):'Những người đồng chí phụ trách';};
 // Số hiệu: chỉ giữ chữ số. Tài khoản cũ chưa lưu số hiệu thì lấy phần số ở cuối tên đăng nhập.
 const shDigits=s=>String(s??'').replace(/\D/g,'');
 const shOf=u=>shDigits(u.soHieu)||(/\d{3,}$/.exec(u.id)||[''])[0];
@@ -735,25 +746,40 @@ const fmtSH=s=>{const d=shDigits(s);return d.length===6?d.slice(0,3)+'-'+d.slice
 const ghepId=(name,sh)=>{const w=norm(name).trim().split(/\s+/).filter(Boolean);return w.length?(w.at(-1)+w.slice(0,-1).map(x=>x[0]).join('')+shDigits(sh)).replace(/[^a-z0-9]/g,''):'';};
 // Chữ viết tắt của tổ: chữ cái đầu mỗi từ sau chữ "Tổ". Tổ Phòng, chống tội phạm → PCTP
 const toCode=t=>norm(t).replace(/^to\s+/,'').split(/[^a-z0-9]+/).filter(Boolean).map(x=>x[0]).join('').toUpperCase();
-const isApprover=u=>u.isAdmin||u.role==='ql';
-const canApproveOwner=(uid)=>me().isAdmin||uObj(uid).approvers.includes(S.user);
-// Người xếp loại chốt theo nhóm (cài đặt xepLoai = {tên nhóm: tên đăng nhập}), QTV cài ở trang Phân quyền duyệt.
-// Nhóm đã có người xếp loại: chỉ người đó chốt (trừ chính họ, do người duyệt của họ chốt). Nhóm chưa có: người duyệt chốt như cũ.
-// Đã chốt rồi thì chỉ Quản trị viên sửa được (máy chủ cũng kiểm tra lại).
-const raterOf=uid=>{const x=uObj(uid),m=settings.xepLoai||{};return (x&&m[x.to])||'';};
+// Nhóm, tổ của người u ở tháng p. Chuyển nhóm có hiệu lực từ đầu tháng: u.nhomLS=[{tu:'yyyy-MM',to,toCT}] (tu '' = nhóm ban đầu).
+function memberAt(u,p){let best=null;(Array.isArray(u.nhomLS)?u.nhomLS:[]).forEach(e=>{const tu=String(e&&e.tu||'');if(tu<=p&&(!best||tu>=String(best.tu||'')))best=e;});
+  return best?{to:best.to||'',toCT:best.toCT||''}:{to:u.to||'',toCT:u.toCT||''};}
+// Lịch chuyển nhóm sắp tới (tháng sau tháng này), nếu có
+const moveOf=u=>(Array.isArray(u.nhomLS)?u.nhomLS:[]).filter(e=>String(e.tu||'')>curP()).sort((a,b)=>a.tu<b.tu?-1:1)[0]||null;
+// Đặt lịch chuyển nhóm cho u từ tháng tu (bỏ các lịch từ tháng đó trở đi). Trùng nhóm đang có thì chỉ là hủy lịch.
+function moveSet(u,to,toCT,tu){let ls=Array.isArray(u.nhomLS)&&u.nhomLS.length?u.nhomLS.filter(e=>String(e.tu||'')<tu):[{tu:'',to:u.to||'',toCT:u.toCT||''}];
+  if(!ls.length)ls=[{tu:'',to:u.to||'',toCT:u.toCT||''}];
+  const before=memberAt({nhomLS:ls},tu);if(before.to!==to||before.toCT!==toCT)ls.push({tu,to,toCT});
+  u.nhomLS=ls.sort((a,b)=>String(a.tu||'')<String(b.tu||'')?-1:1);
+  const now=memberAt(u,curP());u.to=now.to;u.toCT=now.toCT;}
 // Người chốt tổng (cài đặt chotTong): xếp loại và sửa xếp loại đã chốt cho cả đơn vị như QTV (trừ của chính mình).
 const isChotTong=(uid=S.user)=>!!settings.chotTong&&settings.chotTong===uid;
-const canRate=(uid,p=S.period)=>{if(me().isAdmin)return true;if(isChotTong()&&uid!==S.user)return true;if(ratings[p+'|'+uid])return false;const r=raterOf(uid);return r&&r!==uid?r===S.user:canApproveOwner(uid);};
+// Người xếp loại chốt theo nhóm (cài đặt xepLoai = {tên nhóm: tên đăng nhập}), QTV cài ở trang Phân quyền.
+const raterOf=(uid,p=S.period)=>{const x=uObj(uid),m=settings.xepLoai||{};return (x&&m[memberAt(x,p).to])||'';};
+// Phạm vi: QTV thấy hết; tổ trưởng thấy cả tổ; nhóm trưởng thấy cả nhóm; cán bộ thấy mình. Tính theo nhóm của tháng p.
+// Máy chủ kiểm tra lại đúng quy tắc này (perm_ trong Code.gs).
+function inScope(uid,p=S.period,v=me()){if(!v)return false;if(v.isAdmin||uid===v.id)return true;const t=uObj(uid);if(!t)return false;
+  if(isChotTong(v.id))return true;if(t.isAdmin)return false;const a=memberAt(t,p),m=memberAt(v,p),rk=roleKey(v);
+  if(rk==='tt'&&a.toCT&&a.toCT===m.toCT)return true;if(rk==='nt'&&a.to&&a.to===m.to&&roleKey(t)!=='tt')return true;
+  return !!a.to&&(settings.xepLoai||{})[a.to]===v.id;}
+// Duyệt: như phạm vi; riêng việc của chính mình thì chỉ tổ trưởng và QTV được tự duyệt.
+const canApproveOwner=(uid,p=S.period,v=me())=>!!v&&(v.isAdmin||(uid===v.id?roleKey(v)==='tt':inScope(uid,p,v)));
+const isApprover=u=>!!u&&(u.isAdmin||roleKey(u)!=='cb'||isChotTong(u.id)||Object.values(settings.xepLoai||{}).includes(u.id));
+// Người được giao việc: QTV giao mọi người; tổ trưởng cả tổ; nhóm trưởng cả nhóm (không gồm chính mình)
+const giaoBase=(p=curP())=>{const u=me();return evalUsers().filter(x=>u.isAdmin||(x.id!==u.id&&inScope(x.id,p,u)));};
+const canRate=(uid,p=S.period)=>{if(me().isAdmin)return true;if(isChotTong()&&uid!==S.user)return true;if(ratings[p+'|'+uid])return false;const r=raterOf(uid,p);return r&&r!==uid?r===S.user:canApproveOwner(uid,p);};
 const canEditRating=()=>me().isAdmin||isChotTong();
-// Thêm quyền duyệt của uid cho những người trong danh sách; trả về số người được thêm. uid thành Quản lý.
-function grantApprove(uid,list){let n=0;list.filter(u=>u.id!==uid&&u.evaluated&&!u.approvers.includes(uid)).forEach(u=>{u.approvers.push(uid);n++;});
-  const r=uObj(uid);if(r&&!r.isAdmin&&r.role!=='ql')r.role='ql';return n;}
 function setRater(to,uid){const m=Object.assign({},settings.xepLoai||{});
-  if(uid){m[to]=uid;const n=grantApprove(uid,users.filter(u=>u.to===to));toast(`${uObj(uid).name} xếp loại chốt ${to}${n?`, được thêm quyền duyệt cho ${n} người`:''}.`);}
-  else{delete m[to];toast(`Bỏ người xếp loại chốt ${to}: người duyệt sẽ chốt như trước.`);}
+  if(uid){m[to]=uid;toast(`${uObj(uid).name} xếp loại chốt ${to}, được duyệt KPI, OKR cả nhóm.`);}
+  else{delete m[to];toast(`Bỏ người xếp loại chốt ${to}: nhóm trưởng, tổ trưởng chốt như thường.`);}
   settings.xepLoai=m;}
 function setChotTong(uid){
-  if(uid){settings.chotTong=uid;const n=grantApprove(uid,users);toast(`${uObj(uid).name} là người chốt tổng${n?`, được thêm quyền duyệt cho ${n} người`:''}.`);}
+  if(uid){settings.chotTong=uid;toast(`${uObj(uid).name} là người chốt tổng, được duyệt KPI, OKR mọi người.`);}
   else{settings.chotTong='';toast('Đã bỏ người chốt tổng.');}}
 
 // ===== Ô tìm người: gõ tên, tên đăng nhập, số hiệu, nhóm (không cần dấu) là lọc ngay; ↑ ↓ Enter để chọn =====
@@ -777,7 +803,6 @@ function ppMark(inp){const its=[...document.querySelectorAll(`#sug-${inp.id} .su
 function ppPick(inp,uid){const act=inp.dataset.pp;document.getElementById('sug-'+inp.id).hidden=true;inp.dataset.sel=uid;inp.value=ppLabel(uObj(uid));inp.blur();
   if(act==='xl-set')setRater(inp.dataset.to,uid);
   else if(act==='chot-tong')setChotTong(uid);
-  else if(act==='pq-mgr'){S.pqMgr=uid;S.pqUnset=null;Object.assign(PK.pq,{mode:'to',filter:{to:'*',cv:'*'},q:''});}
   render();}
 document.addEventListener('focusin',e=>{const t=e.target;if(t.dataset&&t.dataset.pp){t.select();ppShow(t);}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.pp)ppShow(t);});
@@ -787,8 +812,11 @@ document.addEventListener('keydown',e=>{const t=e.target;if(!(t.dataset&&t.datas
   else if(e.key==='Enter'){e.preventDefault();const b=its[t._pp||0];if(b)ppPick(t,b.dataset.u);}
   else if(e.key==='Escape'){e.stopPropagation();t.value=ppLabel(uObj(t.dataset.sel));t.blur();}},true);
 document.addEventListener('mousedown',e=>{const b=e.target.closest('[data-ppfor]');if(!b)return;e.preventDefault();const inp=document.getElementById(b.dataset.ppfor);if(inp)ppPick(inp,b.dataset.u);});
-function scope(){const u=me();if(u.isAdmin)return users.filter(x=>x.evaluated);return users.filter(x=>x.evaluated&&(x.id===u.id||x.approvers.includes(u.id)));}
-function queue(){return items.filter(i=>(i.status==='cho'||i.status==='xinxoa')&&isOpen(i.period)&&canApproveOwner(i.owner));}
+// Những người mình phụ trách ở tháng p (người được chấm điểm)
+function scope(p=S.period){const u=me();if(u.isAdmin)return users.filter(x=>x.evaluated);return users.filter(x=>x.evaluated&&inScope(x.id,p,u));}
+// Cả năm y: ai thuộc phạm vi ở bất kỳ tháng nào của năm đó
+function scopeYear(y){const u=me();if(u.isAdmin)return users.filter(x=>x.evaluated);const ms=Array.from({length:12},(_,i)=>`${y}-${pad(i+1)}`);return users.filter(x=>x.evaluated&&ms.some(p=>inScope(x.id,p,u)));}
+function queue(){return items.filter(i=>(i.status==='cho'||i.status==='xinxoa')&&isOpen(i.period)&&canApproveOwner(i.owner,i.period));}
 
 // ================= TÍNH ĐIỂM =================
 // Điểm phẩm chất, đạo đức, lối sống, uy tín: mặc định mọi cán bộ được đủ 30 điểm. Tổng điểm = 30 + KPI + OKR.
@@ -919,7 +947,7 @@ const ICON={
   cndv:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="10" cy="14.5" r="1.6"/><path d="M13.5 13.5h3M13.5 16h3"/>'
 };
 const NAVL={bcdau:'Tổng hợp đầu tháng',bccuoi:'Tổng hợp cuối tháng',cndv:'Tổng hợp cả năm'};
-const LABEL={chuongtrinh:'Chương trình tháng',bcthang:'Báo cáo tháng',theodoi:'Theo dõi nhập liệu',phanquyen:'Phân quyền duyệt',tongquan:'Tổng quan',tqdv:'Tổng quan đơn vị',kpi:'KPI',ps:'KPI phát sinh',okr:'OKR',duyet:'Chờ duyệt',tonghop:'Tổng hợp & xếp loại',bcdau:'Tổng hợp đăng ký đầu tháng',bccuoi:'Tổng hợp kết quả cuối tháng',
+const LABEL={chuongtrinh:'Chương trình tháng',bcthang:'Báo cáo tháng',theodoi:'Theo dõi nhập liệu',phanquyen:'Phân quyền & nhóm',tongquan:'Tổng quan',tqdv:'Tổng quan đơn vị',kpi:'KPI',ps:'KPI phát sinh',okr:'OKR',duyet:'Chờ duyệt',tonghop:'Tổng hợp & xếp loại',bcdau:'Tổng hợp đăng ký đầu tháng',bccuoi:'Tổng hợp kết quả cuối tháng',
   giao:'Giao việc',thuvien:'Thư viện đầu việc',ky:'Kỳ & chốt tháng',taikhoan:'Tài khoản',caidat:'Cài đặt',tknam:'Tổng kết năm',tkdv:'Tổng kết năm đơn vị',canam:'Tổng hợp cả năm',cndv:'Tổng hợp cả năm đơn vị'};
 // Menu chia 2 nhóm lớn: "Của tôi" (việc của bản thân) và "Quản lý đơn vị" (duyệt, theo dõi, quản trị).
 // Người có cả 2 vai trò thấy thanh chuyển ở đầu menu; người chỉ có 1 vai trò thấy đúng nhóm của mình.
@@ -928,8 +956,10 @@ const hasBoth=u=>!!u.evaluated&&isApprover(u);
 const sideOf=v=>ME_VIEWS.includes(v)?'me':'org';
 const meHome=()=>thangDong()&&tnYear()?'tknam':'tongquan';
 function meGroups(){if(thangDong()&&tnYear())return [['Tổng kết năm',['tknam']]];return [['Tổng quan – Báo cáo',['tongquan','canam','chuongtrinh','bcthang']],['Nhập liệu',['kpi','ps','okr']],...(tnYear()?[['Tổng kết năm',['tknam']]]:[])];}
-function orgGroups(u){const g=[['Tổng quan',['tqdv']],['Theo dõi & duyệt',['theodoi','duyet',...(u.isAdmin?['giao']:[])]],['Xếp loại & báo cáo',['tonghop','bcdau','bccuoi','cndv',...(tnYear()?['tkdv']:[])]]];
-  if(u.isAdmin)g.push(['Thiết lập hệ thống',['ky','phanquyen','thuvien','taikhoan','caidat']]);return g;}
+function orgGroups(u){const lead=u.isAdmin||roleKey(u)!=='cb';
+  const g=[['Tổng quan',['tqdv']],['Theo dõi & duyệt',['theodoi','duyet',...(lead?['giao']:[])]],['Xếp loại & báo cáo',['tonghop','bcdau','bccuoi','cndv',...(tnYear()?['tkdv']:[])]]];
+  if(u.isAdmin)g.push(['Thiết lập hệ thống',['ky','phanquyen','thuvien','taikhoan','caidat']]);
+  else if(roleKey(u)==='tt')g.push(['Tổ của tôi',['phanquyen']]);return g;}
 function navGroups(u){if(!isApprover(u))return meGroups();if(!u.evaluated)return orgGroups(u);return sideOf(S.view)==='me'?meGroups():orgGroups(u);}
 function allGroups(u){return [...(u.evaluated?meGroups():[]),...(isApprover(u)?orgGroups(u):[])];}
 const sideGet=()=>{try{return localStorage.getItem('kpi_side')==='org'?'org':'me';}catch(_){return 'me';}};
@@ -1065,7 +1095,7 @@ function orgView(){
     rt=`<section class="panel"><div class="toolbar"><h3 class="h3">Xếp loại ${pLabel(lastP)}</h3><div class="spacer"></div><span class="sub" style="margin:0">${isOpen(lastP)?'Dự kiến, chưa chốt':'Đã chốt'}</span></div>
       <ul class="todo">${Object.keys(cnt).map(k=>`<li><span class="chip c-${k}">${RT[k]}</span><b class="n">${cnt[k]}</b></li>`).join('')}</ul>
       <div class="pad" style="border-top:1px solid var(--line)"><button class="btn sm" ${go('tonghop',`data-p="${lastP}"`)}>Mở Tổng hợp & xếp loại</button></div></section>`;}
-  return `<div class="head"><h2>Tổng quan đơn vị · ${pLabel(p)}</h2><p>${u.isAdmin?'Toàn đơn vị':'Những người đồng chí được phân công duyệt'} · ${N} cán bộ. ${open?'Kỳ đang mở.':'Kỳ đã chốt.'}</p></div>
+  return `<div class="head"><h2>Tổng quan đơn vị · ${pLabel(p)}</h2><p>${scopeText()} · ${N} cán bộ. ${open?'Kỳ đang mở.':'Kỳ đã chốt.'}</p></div>
     <section class="tiles" aria-label="Số liệu đơn vị">
       ${tile('Đã đăng ký KPI',`${hasK}/${N}`,nok?`${nok} người chưa đăng ký`:'Đã đủ',go('theodoi',`data-f="haskpi" data-to="*" data-p="${p}"`),nok?'':'tg')}
       ${tile('Đã đăng ký OKR',`${hasO}/${N}`,'OKR không bắt buộc',go('theodoi',`data-f="hasokr" data-to="*" data-p="${p}"`))}
@@ -1258,7 +1288,7 @@ function approveOne(i){
   log(i,i.type==='OKR'?`Duyệt OKR · hệ số ${num(i.coef)}`:`Duyệt KPI · ${LV[i.level]}${i.cham?' · Không đảm bảo tiến độ':''}${i._changed?` (sửa ${i._changed})`:''}${i._chamChg?` (sửa ${i._chamChg})`:''}`);delete i._chamChg;
   return true;
 }
-function log(i,action,reason=''){history.unshift({id:newId('h'),at:nowISO(),by:S.user,owner:i.owner,text:i.text,action:i.owner===S.user?action+' (tự duyệt)':action,reason});}
+function log(i,action,reason=''){history.unshift({id:newId('h'),at:nowISO(),by:S.user,owner:i.owner,period:i.period,text:i.text,action:i.owner===S.user?action+' (tự duyệt)':action,reason});}
 
 // ================= TỔNG HỢP & XẾP LOẠI =================
 function ratioPanel(p){const r=ratio(p),all=r.chosen>=r.ev;
@@ -1274,7 +1304,7 @@ function summary(){
   const rows=ppl.map(x=>{const c=calc(x.id,p),pr=propose(c);return {x,c,pr,f:finalRating(x.id,p),pend:items.filter(i=>i.owner===x.id&&i.period===p&&i.status==='cho').length};}).sort((a,b)=>b.c.total-a.c.total);
   let rank=0,prev=null;rows.forEach((r,i)=>{if(r.c.total!==prev){rank=i+1;prev=r.c.total;}r.rank=rank;});
   const tos=[...new Set(scope().map(x=>x.to))];
-  return `<div class="head"><h2>Tổng hợp & xếp loại · ${pLabel(p)}</h2><p>${u.isAdmin?'Toàn đơn vị':'Những người bạn phụ trách'}. Hệ thống đề xuất xếp loại theo Hướng dẫn số 20; quản lý chốt mức cuối cùng.</p></div>
+  return `<div class="head"><h2>Tổng hợp & xếp loại · ${pLabel(p)}</h2><p>${scopeText()}. Hệ thống đề xuất xếp loại theo Hướng dẫn số 20; quản lý chốt mức cuối cùng.</p></div>
     ${ratioPanel(p)}
 
     <section class="panel">
@@ -1293,9 +1323,10 @@ function summary(){
 }
 
 // ================= BÁO CÁO =================
-function repPeople(){let ppl=scope();if(S.rep.to!=='*')ppl=ppl.filter(x=>x.to===S.rep.to);if(S.rep.who!=='*')ppl=ppl.filter(x=>x.id===S.rep.who);return ppl;}
+// Báo cáo: QTV cả đơn vị; tổ trưởng cả tổ; nhóm trưởng cả nhóm (theo nhóm của tháng báo cáo)
+function repPeople(){let ppl=scope(S.rep.period);if(S.rep.to!=='*')ppl=ppl.filter(x=>x.to===S.rep.to);if(S.rep.who!=='*')ppl=ppl.filter(x=>x.id===S.rep.who);return ppl;}
 function repFilters(){
-  const sc=scope(),tos=[...new Set(sc.map(x=>x.to))],multi=sc.length>1;
+  const sc=scope(S.rep.period),tos=[...new Set(sc.map(x=>x.to))],multi=sc.length>1;
   return `<section class="panel pad"><div class="row">
     <div class="field"><label for="rp-period">Tháng</label><select id="rp-period">${[...new Set(periods.map(p=>p.id.slice(0,4)))].reverse().map(y=>`<optgroup label="Năm ${y}">${periods.filter(p=>p.id.startsWith(y)).map(p=>`<option value="${p.id}" ${p.id===S.rep.period?'selected':''}>Tháng ${+p.id.slice(5)}/${y}${p.state==='closed'?' · đã chốt':''}</option>`).join('')}</optgroup>`).join('')}</select></div>
     ${multi?`<div class="field"><label for="rp-to">Nhóm</label><select id="rp-to"><option value="*">Tất cả</option>${tos.map(t=>`<option ${S.rep.to===t?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
@@ -1400,11 +1431,11 @@ function cnView(uid){
 }
 // Bảng cả đơn vị (QTV + người duyệt: những người mình phụ trách)
 function cnRows(){const y=cnYear(),f=S.cn.to;
-  return scope().filter(u=>u.active!==false&&(f==='*'||u.to===f)).map(u=>({u,c:cnCalc(u.id,y)})).sort((a,b)=>String(a.u.to).localeCompare(String(b.u.to),'vi')||b.c.all-a.c.all);}
+  return scopeYear(y).filter(u=>u.active!==false&&(f==='*'||u.to===f)).map(u=>({u,c:cnCalc(u.id,y)})).sort((a,b)=>String(a.u.to).localeCompare(String(b.u.to),'vi')||b.c.all-a.c.all);}
 function cnOrgView(){
-  if(S.cn.who&&scope().some(u=>u.id===S.cn.who))return cnView(S.cn.who);
-  const y=cnYear(),rows=cnRows(),tos=[...new Set(scope().map(u=>u.to))].sort((a,b)=>String(a).localeCompare(String(b),'vi'));
-  return `<div class="head row" style="align-items:flex-end;justify-content:space-between;gap:12px"><div><h2>Tổng hợp cả năm ${esc(y)} · đơn vị</h2><p>${me().isAdmin?'Toàn đơn vị':'Những người bạn phụ trách'}. Gom KPI, OKR các tháng; điểm là trung bình các tháng có dữ liệu. Bấm "Xem" để xem từng người.</p></div>
+  if(S.cn.who&&scopeYear(cnYear()).some(u=>u.id===S.cn.who))return cnView(S.cn.who);
+  const y=cnYear(),rows=cnRows(),tos=[...new Set(scopeYear(y).map(u=>u.to))].sort((a,b)=>String(a).localeCompare(String(b),'vi'));
+  return `<div class="head row" style="align-items:flex-end;justify-content:space-between;gap:12px"><div><h2>Tổng hợp cả năm ${esc(y)} · đơn vị</h2><p>${scopeText()}. Gom KPI, OKR các tháng; điểm là trung bình các tháng có dữ liệu. Bấm "Xem" để xem từng người.</p></div>
     <div class="row" style="gap:8px;align-items:flex-end">${cnYearSel()}<button class="btn pri" data-act="cn-xlsxall">Tải Excel</button></div></div>
   <section class="panel"><div class="toolbar">${tos.length>1?`<select id="cn-to" aria-label="Lọc theo nhóm"><option value="*">Tất cả nhóm</option>${tos.map(t=>`<option value="${esc(t)}" ${S.cn.to===t?'selected':''}>${esc(t)}</option>`).join('')}</select>`:''}
     <span class="sub" style="margin:0">${rows.filter(r=>r.c.k).length}/${rows.length} người có dữ liệu năm ${esc(y)}</span></div>
@@ -1433,40 +1464,39 @@ function cnXlsxAll(){if(!window.PizZip){toast('Chưa tải được thư viện 
 
 // ================= QTV: GIAO VIỆC =================
 const evalUsers=()=>users.filter(u=>u.evaluated&&u.active);
-const PK={giao:{mode:'to',filter:{to:'*',cv:'*'},q:''},pq:{mode:'to',filter:{to:'*',cv:'*'},q:''}};
-const pkSel={giao:{has:id=>S.pick.has(id),set:(id,on)=>on?S.pick.add(id):S.pick.delete(id)},
-  pq:{has:id=>uObj(id).approvers.includes(S.pqMgr),set:(id,on)=>{const u=uObj(id);u.approvers=u.approvers.filter(a=>a!==S.pqMgr);if(on)u.approvers.push(S.pqMgr);const m=uObj(S.pqMgr);if(m)m.role=users.some(x=>x.approvers.includes(m.id))?'ql':'cb';}}};
-function pickPool(ns){const st=PK[ns],m=st.mode,f=st.filter[m];let ppl=evalUsers();
+const PK={giao:{mode:'to',filter:{to:'*',cv:'*'},q:''}};
+const pkSel={giao:{has:id=>S.pick.has(id),set:(id,on)=>on?S.pick.add(id):S.pick.delete(id)}};
+const giaoP=()=>(S.giao&&S.giao.period)||curP();
+function pickPool(ns){const st=PK[ns],m=st.mode,f=st.filter[m];let ppl=giaoBase(giaoP());
   if(m==='to'&&f!=='*')ppl=ppl.filter(u=>u.to===f);
   if(m==='cv'&&f!=='*')ppl=ppl.filter(u=>u.cv===f);
   const q=norm(st.q);if(q)ppl=ppl.filter(u=>norm(u.name+' '+u.id+' '+u.to+' '+u.cv).includes(q));return ppl;}
 function pickControls(ns){const st=PK[ns];
   return `<div class="pad row" style="padding-bottom:12px;align-items:end">
     <div class="field" style="flex:0 1 200px"><label for="${ns}-mode">Chọn theo</label><select id="${ns}-mode" data-ns="${ns}" data-pk="mode"><option value="to" ${st.mode==='to'?'selected':''}>Nhóm</option><option value="cv" ${st.mode==='cv'?'selected':''}>Chức vụ</option><option value="nguoi" ${st.mode==='nguoi'?'selected':''}>Từng cán bộ</option></select></div>
-    ${st.mode!=='nguoi'?`<div class="field" style="flex:0 1 220px"><label for="${ns}-filter">${st.mode==='to'?'Nhóm':'Loại chức vụ'}</label><select id="${ns}-filter" data-ns="${ns}" data-pk="filter"><option value="*">Tất cả</option>${(st.mode==='to'?settings.tos:settings.cvs).filter(v=>evalUsers().some(u=>u[st.mode]===v)).map(v=>`<option ${st.filter[st.mode]===v?'selected':''}>${esc(v)}</option>`).join('')}</select></div>`:''}
+    ${st.mode!=='nguoi'?`<div class="field" style="flex:0 1 220px"><label for="${ns}-filter">${st.mode==='to'?'Nhóm':'Loại chức vụ'}</label><select id="${ns}-filter" data-ns="${ns}" data-pk="filter"><option value="*">Tất cả</option>${(st.mode==='to'?settings.tos:settings.cvs).filter(v=>giaoBase(giaoP()).some(u=>u[st.mode]===v)).map(v=>`<option ${st.filter[st.mode]===v?'selected':''}>${esc(v)}</option>`).join('')}</select></div>`:''}
     <div class="field" style="flex:1 1 220px"><label for="${ns}-q">Tìm cán bộ</label><input type="search" id="${ns}-q" data-ns="${ns}" data-pk="q" placeholder="Gõ tên, nhóm hoặc chức vụ…" value="${esc(st.q)}"></div>
   </div>`;}
 function pickRows(ns,ppl,head,pre){const sel=pkSel[ns];
   queueMicrotask(()=>{const c=$('#pick-count');if(c)c.textContent=S.pick.size;const b=$('#btn-giao');if(b)b.disabled=!S.pick.size;const tg=$('#tip-giao');if(tg)tg.dataset.tip=S.pick.size?'':'Chọn ít nhất 1 người nhận để giao việc.';
-    const pc=$('#pq-count');if(pc)pc.textContent=users.filter(u=>u.approvers.includes(S.pqMgr)).length;
     document.querySelectorAll('[data-ind="1"]').forEach(x=>x.indeterminate=true);});
   if(!ppl.length)return '<div class="empty">Không có cán bộ nào khớp.</div>';
   const n=ppl.filter(u=>sel.has(u.id)).length;
   return `<table class="ptable"><thead><tr><th class="cb">${head?`<input type="checkbox" data-act="pkset" data-ns="${ns}" ${n===ppl.length?'checked':''} data-ind="${n&&n<ppl.length?1:0}" aria-label="Chọn tất cả trong danh sách">`:''}</th><th>Họ tên ${head?`<span class="cnt">· đã chọn ${n}/${ppl.length}</span>`:''}</th><th>Nhóm</th><th>Chức vụ</th></tr></thead><tbody>
-    ${ppl.map(u=>`<tr class="${sel.has(u.id)?'on':''}"><td class="cb"><input type="checkbox" id="${pre}-${u.id}" data-act="pk" data-ns="${ns}" data-u="${u.id}" ${sel.has(u.id)?'checked':''}></td><td><label for="${pre}-${u.id}">${esc(u.name)}${ns==='pq'&&u.id===S.pqMgr?' <span class="chip c-self">Tự duyệt</span>':''}</label></td><td>${esc(u.to)}</td><td>${esc(u.cv)}</td></tr>`).join('')}</tbody></table>`;}
+    ${ppl.map(u=>`<tr class="${sel.has(u.id)?'on':''}"><td class="cb"><input type="checkbox" id="${pre}-${u.id}" data-act="pk" data-ns="${ns}" data-u="${u.id}" ${sel.has(u.id)?'checked':''}></td><td><label for="${pre}-${u.id}">${esc(u.name)}</label></td><td>${esc(toName(u.to))}</td><td>${esc(u.cv)}</td></tr>`).join('')}</tbody></table>`;}
 const pickList=ns=>pickRows(ns,pickPool(ns),true,ns);
 const giaoHas=d=>d&&(d.text||d.chiTieu||d.pick.size);
 function giaoDraft(t){return S.giaoD[t]||(S.giaoD[t]={type:t,text:'',chiTieu:'',period:'',repeat:false,pick:new Set()});}
 function giaoView(){
   const drafts=['KPI','OKR'].filter(t=>giaoHas(S.giaoD[t]));
-  return `<div class="head row" style="align-items:flex-end;justify-content:space-between;gap:12px"><div><h2>Giao việc</h2><p>Người được giao bắt buộc thực hiện: không sửa, không xóa được. KPI được giao tính vào số chia.</p></div>
+  return `<div class="head row" style="align-items:flex-end;justify-content:space-between;gap:12px"><div><h2>Giao việc</h2><p>${me().isAdmin?'Giao cho mọi người trong đơn vị.':roleKey(me())==='tt'?`Giao cho mọi người trong ${esc(memberAt(me(),curP()).toCT||'tổ')}.`:`Giao cho thành viên ${esc(toName(memberAt(me(),curP()).to))}.`} Người được giao bắt buộc thực hiện: không sửa, không xóa được. KPI được giao tính vào số chia.</p></div>
     <div class="ddwrap"><button class="btn pri" data-act="giao-menu" aria-expanded="${S.giaoMenu}">+ Giao việc mới ▾</button>
       ${S.giaoMenu?`<div class="ddmenu" role="menu"><button role="menuitem" data-act="giao-new" data-v="KPI"><b>Giao KPI</b><span>Nhiệm vụ thường xuyên, tính vào số chia</span></button><button role="menuitem" data-act="giao-new" data-v="OKR"><b>Giao OKR</b><span>Nhiệm vụ trọng tâm, đột phá</span></button></div>`:''}</div></div>
     ${drafts.map(t=>{const d=S.giaoD[t];return `<div class="notice info row" style="justify-content:space-between;gap:10px"><span>Bản nháp <b>${t}</b> chưa giao: ${d.text?`"${esc(d.text)}"`:'chưa có nội dung'} · ${d.pick.size} người nhận.</span><span class="row" style="gap:6px"><button class="btn sm pri" data-act="giao-new" data-v="${t}">Mở tiếp</button><button class="btn sm ghost" data-act="giao-discard" data-v="${t}">Xóa nháp</button></span></div>`;}).join('')}
     ${S.giaoOpen?giaoModal():''}
     <section class="panel"><div class="toolbar"><h3 class="h3">Việc đã giao</h3></div><div class="tw"><table><thead><tr><th>Loại</th><th>Nội dung</th><th class="n">Người nhận</th><th>Các kỳ</th><th class="n">Tiến độ kỳ mới nhất</th><th>Lặp</th><th class="n">Thao tác</th></tr></thead><tbody>
       ${assigns.slice().reverse().map(a=>{const last=a.periods.at(-1),its=items.filter(i=>i.assignId===a.id&&i.period===last),dn=its.filter(i=>i.status==='duyet').length,canRev=its.some(i=>i.status==='chua'&&isOpen(i.period));
-        return `<tr><td><span class="chip ${a.type==='OKR'?'c-okr':'c-dk'}">${a.type}</span></td><td>${esc(a.text)}<div class="sub">Giao ${fmtD(a.at)}</div></td><td class="n">${a.recipients.length}</td><td>${a.periods.map(p=>pLabel(p).replace('Tháng ','T')).join(', ')}</td>
+        return `<tr><td><span class="chip ${a.type==='OKR'?'c-okr':'c-dk'}">${a.type}</span></td><td>${esc(a.text)}<div class="sub">Giao ${fmtD(a.at)}${a.by&&a.by!==S.user?` · ${esc(uObj(a.by)?.name||a.by)}`:''}</div></td><td class="n">${a.recipients.length}</td><td>${a.periods.map(p=>pLabel(p).replace('Tháng ','T')).join(', ')}</td>
           <td class="n">${dn}/${its.length}<div class="pbar" style="margin-top:4px"><i style="width:${its.length?dn/its.length*100:0}%"></i></div></td>
           <td>${a.repeat?'<span class="chip c-duyet">Hằng tháng</span>':'—'}</td>
           <td><div class="acts">${S.revoke===a.id?`<button class="btn sm bad" data-act="revoke-yes" data-id="${a.id}">Xác nhận thu hồi</button><button class="btn sm ghost" data-act="revoke-no">Hủy</button>`
@@ -1499,7 +1529,7 @@ function giaoModal(){
 // ================= THEO DÕI NHẬP LIỆU (QTV + quản lý) =================
 const curP=()=>nowISO().slice(0,7);
 function tdRows(p){
-  return scope().map(x=>{const its=items.filter(i=>i.owner===x.id&&i.period===p);
+  return scope(p).map(x=>{const its=items.filter(i=>i.owner===x.id&&i.period===p);
     const dk=its.filter(i=>i.type==='KPI'&&i.src==='dk').length,giao=its.filter(i=>i.type==='KPI'&&i.src==='giao').length,okr=its.filter(i=>i.type==='OKR').length;
     const last=its.filter(i=>i.src!=='giao').map(i=>i.created).sort().at(-1)||'';
     const rem=reminders.filter(r=>r.uid===x.id&&r.period===p).at(-1);
@@ -1514,7 +1544,7 @@ function tdView(){
   const nSel=rows.filter(r=>S.tdSel.has(r.x.id)).length,tos=[...new Set(all.map(r=>r.x.to))];
   const msg=S.tdMsg||tdDefMsg(p);
   const tile=(lbl,v,sub,f,cls='')=>`<button class="tile ${cls} ${S.tdF===f?'sel':''}" data-act="tdf" data-f="${f}"><span class="lbl">${lbl}</span><span class="v">${v}</span><span class="s">${sub}</span></button>`;
-  return `<div class="head"><h2>Theo dõi nhập liệu · ${pLabel(p)}</h2><p>${me().isAdmin?'Toàn đơn vị':'Những người bạn được phân công duyệt'}. Theo dõi ai đã đăng ký KPI, OKR và nhắc người chưa nhập.</p></div>
+  return `<div class="head"><h2>Theo dõi nhập liệu · ${pLabel(p)}</h2><p>${scopeText()}. Theo dõi ai đã đăng ký KPI, OKR và nhắc người chưa nhập.</p></div>
     ${open&&!settings.lockDay?`<div class="notice info">Không đặt hạn chốt đăng ký: cán bộ thêm, sửa, xóa KPI tự đăng ký được đến khi chốt tháng.</div>`:open?`<div class="notice ${days>=0?'info':''}">${days>0?`Hạn chốt đăng ký KPI: <b>${fmt(ld)}</b>, còn <b>${days} ngày</b>. Sau hạn này cán bộ không thêm được KPI tự đăng ký.`:days===0?`Hôm nay (<b>${fmt(ld)}</b>) là hạn chốt đăng ký KPI.`:`Đã qua hạn chốt đăng ký (${fmt(ld)}). Người chưa đăng ký chỉ còn KPI được giao.`}</div>`:`<div class="notice">${pLabel(p)} đã chốt.</div>`}
     <section class="tiles" aria-label="Thống kê nhập liệu">
       ${tile('Đã đăng ký KPI',`${N-nok}/${N}`,`${N?Math.round((N-nok)/N*100):0}% cán bộ`,'haskpi')}
@@ -1577,8 +1607,8 @@ function tdCopyText(){const p=S.period,msg=($('#td-msg')?.value||'').trim();
   return `${msg}\nDanh sách (${ppl.length} đ/c):\n\n`+parts.map(([l,g],k)=>`${LA[k]}. ${l} (${g.length} đ/c)\n${tdByTeam(g)}`).join('\n\n');}
 
 // ================= BÁO CÁO THÁNG CỦA TÔI + XUẤT WORD =================
-const LEAD_CV=['Trưởng','Phó','Nhóm trưởng'];
-const isLead=u=>u.role==='ql'||LEAD_CV.includes(u.cv);
+const LEAD_CV=['Trưởng','Phó','Tổ trưởng','Nhóm trưởng'];
+const isLead=u=>roleKey(u)!=='cb'||LEAD_CV.includes(u.cv);
 const NX_LBL=['1. Về phẩm chất, đạo đức, lối sống, uy tín và ý thức tổ chức kỷ luật','2. Kết quả thực hiện chức trách, nhiệm vụ','3. Kết quả nổi trội, đổi mới, sáng tạo, thành tích, sáng kiến (nếu có)','4. Tình hình địa bàn, lĩnh vực, đối tượng được giao quản lý (nếu có)','5. Kết quả khắc phục tồn tại, hạn chế kỳ trước','6. Tồn tại, hạn chế phát sinh trong tháng; nguyên nhân và biện pháp khắc phục','7. Kết quả thực hiện trách nhiệm lãnh đạo, chỉ đạo, quản lý, điều hành'];
 const repKey=(uid,p)=>p+'|'+uid;
 const getRep=(uid,p)=>reports[repKey(uid,p)]||(reports[repKey(uid,p)]={nx:['Không.','','Không.','','Không.','Không.','Không.'],status:'nhap',at:''});
@@ -1755,51 +1785,62 @@ async function previewDoc(kind,uid,p){
   }catch(e){console.error(e);body.innerHTML=`<div class="pvload">${esc(e.message||String(e))}</div>`;}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.querySelector('.pvov')){e.stopImmediatePropagation();closePreview();}},true);
 
-// ================= QTV: PHÂN QUYỀN DUYỆT =================
+// ================= PHÂN QUYỀN & NHÓM (QTV: cả đơn vị; Tổ trưởng: tổ của mình) =================
+// Không còn tích tay người duyệt: nhóm trưởng duyệt cả nhóm, tổ trưởng duyệt cả tổ (kể cả của mình), QTV duyệt mọi người.
+// Chuyển nhóm chỉ có hiệu lực từ đầu tháng sau (tháng cũ vẫn tính theo nhóm cũ).
 function pqView(){
-  const ev=evalUsers(),m=uObj(S.pqMgr);
-  const subsOf=id=>users.filter(u=>u.approvers.includes(id));
-  const noAp=ev.filter(u=>!u.approvers.length);
-  let rows=ev.slice();
-  if(S.pqLF==='mgr')rows=rows.filter(u=>subsOf(u.id).length);
-  if(S.pqLF==='none')rows=rows.filter(u=>!u.approvers.length);
-  const q=norm(S.pqLQ||'');if(q)rows=rows.filter(u=>norm(u.name+' '+u.id+' '+u.to+' '+u.cv).includes(q));
-  rows.sort((a,b)=>subsOf(b.id).length-subsOf(a.id).length||a.name.localeCompare(b.name));
-  const nm=id=>id===S.pqMgr?'':'';
-  return `<div class="head"><h2>Phân quyền duyệt</h2><p>Chọn một người, rồi tích những ai người đó được duyệt KPI, OKR. Ai được phân quyền duyệt cho ít nhất 1 người thì tự trở thành quản lý.</p></div>
-    ${noAp.length?`<div class="notice"><b>${noAp.length} cán bộ chưa có người duyệt:</b> ${noAp.map(u=>esc(u.name)).join(', ')}. <button class="linkbtn" data-act="pqlf" data-f="none">Xem danh sách</button></div>`:''}
-    <section class="panel" id="pq-edit">
-      <div class="toolbar"><span class="stepn">1</span><h3 class="h3">Chọn người được phân quyền</h3></div>
-      <div class="pad row" style="align-items:end">
-        <div class="field" style="flex:1 1 320px"><label for="pq-mgr">Người duyệt</label>${personPick('pq-mgr','pq-mgr',S.pqMgr,'Gõ tên, số hiệu hoặc tên đăng nhập để tìm')}</div>
-        ${m?`<div class="pqsum"><div><span class="lbl">Đang duyệt cho</span><span><b id="pq-count">${subsOf(m.id).length}</b> người</span></div><div><span class="lbl">Được duyệt bởi</span><span>${m.approvers.length?m.approvers.map(a=>a===m.id?'Tự duyệt':esc(uObj(a)?.name||a)).join(', '):'<span class="neg">Chưa có</span>'}</span></div></div>`:''}
-      </div>
-      ${m?`<div class="toolbar" style="border-top:1px solid var(--line)"><span class="stepn">2</span><h3 class="h3">Tích những người ${esc(m.name)} được duyệt</h3><div class="spacer"></div><span class="sub" style="margin:0">Tích là lưu ngay · bỏ tích là xóa quyền</span></div>
-        ${pickControls('pq')}
-        <div class="plist" id="pq-plist">${pickList('pq')}</div>`:`<div class="empty" style="border-top:1px solid var(--line)">Chọn một người ở trên để thêm hoặc xóa quyền duyệt.</div>`}
-    </section>
-    ${me().isAdmin?(()=>{const xl=settings.xepLoai||{},tos=(settings.tos||[]).filter(t=>ev.some(u=>u.to===t)||xl[t]);
-      return `<section class="panel" id="xl-set">
-      <div class="toolbar"><h3 class="h3">Người xếp loại chốt theo nhóm</h3><div class="spacer"></div><span class="sub" style="margin:0">Chọn là lưu ngay</span></div>
-      <p class="formula pad" style="margin:0">Mỗi nhóm một người chốt xếp loại ở trang <b>Tổng hợp &amp; xếp loại</b>. Chọn người nào thì người đó được thêm quyền duyệt KPI, OKR cho cả nhóm. Đã chốt rồi thì chỉ Quản trị viên và Người chốt tổng sửa được. Nhóm để trống: người duyệt của từng cán bộ chốt như trước. Cán bộ thêm vào nhóm sau này: thêm quyền duyệt cho họ ở mục trên.</p>
-      <div class="tw"><table><thead><tr><th>Nhóm</th><th class="n">Số cán bộ</th><th>Người xếp loại chốt</th><th>Chưa có quyền duyệt</th></tr></thead><tbody>
-      ${(()=>{const ct=settings.chotTong,miss=ct?ev.filter(u=>u.id!==ct&&!u.approvers.includes(ct)).length:0;
-        return `<tr style="background:var(--accent-soft)"><td><b>Người chốt tổng</b><div class="sub">Cả đơn vị: xếp loại và sửa xếp loại đã chốt như Quản trị viên, duyệt KPI/OKR mọi người</div></td><td class="n">${ev.length}</td><td>${personPick('xl-tong','chot-tong',ct,'Gõ tên để tìm người chốt tổng','','— Bỏ chọn (không có người chốt tổng) —')}</td><td>${miss?`<span class="neg">${miss} người</span> <button class="linkbtn" data-act="xl-fix" data-to="*">Thêm quyền duyệt</button>`:'—'}</td></tr>`;})()}
-      ${tos.map(t=>{const mem=ev.filter(u=>u.to===t),r=xl[t],miss=r?mem.filter(u=>u.id!==r&&!u.approvers.includes(r)).length:0;
-        return `<tr><td><b>${esc(t)}</b></td><td class="n">${mem.length}</td><td>${personPick('xl-'+tos.indexOf(t),'xl-set',r,'Gõ tên để tìm người xếp loại chốt',`data-to="${esc(t)}"`,'— Bỏ chọn (người duyệt chốt như trước) —')}</td><td>${miss?`<span class="neg">${miss} người</span> <button class="linkbtn" data-act="xl-fix" data-to="${esc(t)}">Thêm quyền duyệt</button>`:'—'}</td></tr>`;}).join('')||'<tr><td colspan="4" class="empty">Chưa có nhóm nào.</td></tr>'}
-      </tbody></table></div></section>`;})():''}
+  const u=me(),admin=u.isAdmin,cur=curP(),nx=addMonth(cur,1),myTo=memberAt(u,cur).toCT;
+  const all=users.filter(x=>x.active!==false&&(x.evaluated||roleKey(x)!=='cb'));
+  const pool=admin?all:all.filter(x=>!x.isAdmin&&memberAt(x,cur).toCT===myTo);
+  const tos=admin?[...new Set([...toList(),...pool.map(x=>x.toCT||'')])]:[myTo];
+  const leadsOf=(arr,rk)=>arr.filter(x=>!x.isAdmin&&roleKey(x)===rk);
+  const nm=arr=>arr.map(x=>esc(x.name)).join(', ');
+  const struct=tos.map(t=>{const mem=pool.filter(x=>(x.toCT||'')===t);if(!mem.length)return '';
+    const tt=leadsOf(mem,'tt'),groups=[...new Set(mem.map(x=>x.to||''))].sort((a,b)=>(!a)-(!b)||a.localeCompare(b,'vi'));
+    return `<section class="panel"><div class="toolbar"><h3 class="h3">${esc(t||'Chưa có tổ')}</h3><div class="spacer"></div>
+      <span class="sub" style="margin:0">Tổ trưởng: ${tt.length?`<b>${nm(tt)}</b>`:'<span class="neg">Chưa có</span> (Quản trị viên duyệt cho nhóm trưởng)'}</span></div>
+      <div class="tw"><table><thead><tr><th>Nhóm</th><th>Nhóm trưởng</th><th class="n">Số người</th><th>Ai duyệt cán bộ trong nhóm</th></tr></thead><tbody>
+      ${groups.map(g=>{const gm=mem.filter(x=>(x.to||'')===g),nt=leadsOf(gm,'nt');
+        return `<tr><td><b>${esc(toName(g))}</b></td><td>${nt.length?nm(nt):'<span class="neg">Chưa có</span>'}</td><td class="n">${gm.length}</td>
+          <td>${[nt.length?'Nhóm trưởng':'',tt.length?'Tổ trưởng':'','Quản trị viên'].filter(Boolean).join(', ')}</td></tr>`;}).join('')}
+      </tbody></table></div></section>`;}).join('');
+  const q=norm(S.pqLQ||'');let rows=pool.filter(x=>admin||x.id!==u.id);
+  if(admin&&S.pqTo&&S.pqTo!=='*')rows=rows.filter(x=>(x.toCT||'')===S.pqTo);
+  if(q)rows=rows.filter(x=>norm(`${x.name} ${x.id} ${x.to} ${x.toCT||''} ${x.cv}`).includes(q));
+  rows.sort((a,b)=>String(a.toCT||'').localeCompare(String(b.toCT||''),'vi')||String(a.to).localeCompare(String(b.to),'vi')||a.name.localeCompare(b.name,'vi'));
+  const tosAll=[...new Set([...toList(),...users.map(x=>x.toCT||'')].filter(Boolean))];
+  const nhomOpts=sel=>[`<option value="">— Chưa có nhóm —</option>`,...settings.tos.map(t=>`<option ${t===sel?'selected':''}>${esc(t)}</option>`)].join('');
+  const mvCell=x=>{const mv=moveOf(x);
+    if(mv)return `<span class="chip c-cho">Từ ${pLabel(mv.tu)}</span> sang <b>${esc(toName(mv.to))}</b>${mv.toCT!==(x.toCT||'')?` · ${esc(mv.toCT||'chưa có tổ')}`:''} <button class="linkbtn" data-act="mv-cancel" data-u="${x.id}">Hủy</button>`;
+    if(!admin&&(x.id===u.id||x.isAdmin))return '<span class="sub">—</span>';
+    return `<div class="row" style="gap:6px;flex-wrap:nowrap"><select id="mv-to-${x.id}" aria-label="Nhóm mới của ${esc(x.name)}" style="width:auto">${nhomOpts(x.to)}</select>${admin?`<select id="mv-ct-${x.id}" aria-label="Tổ mới của ${esc(x.name)}" style="width:auto"><option value="">— Chưa có tổ —</option>${tosAll.map(t=>`<option ${t===(x.toCT||'')?'selected':''}>${esc(t)}</option>`).join('')}</select>`:''}<button class="btn sm" data-act="mv" data-u="${x.id}">Chuyển</button></div>`;};
+  const roleCell=x=>x.isAdmin?'<b>Quản trị viên</b>':admin?`<select data-role="${x.id}" aria-label="Vai trò của ${esc(x.name)}" style="width:auto">${Object.keys(ROLES).map(k=>`<option value="${k}" ${roleKey(x)===k?'selected':''}>${ROLES[k]}</option>`).join('')}</select>`:esc(roleOf(x));
+  return `<div class="head"><h2>${admin?'Phân quyền & nhóm':'Tổ của tôi: '+esc(myTo||'chưa có tổ')}</h2><p>Quản trị viên &gt; Tổ trưởng &gt; Nhóm trưởng &gt; Cán bộ. <b>Nhóm trưởng</b> xem, duyệt, giao việc, xuất báo cáo cho người trong nhóm mình. <b>Tổ trưởng</b> làm được như vậy cho cả tổ và tự duyệt việc của mình. <b>Quản trị viên</b> làm được mọi việc. Ai duyệt ai là tự động theo tổ, nhóm, không cần tích tay.</p></div>
+    <div class="notice info"><b>Chuyển nhóm chỉ có hiệu lực từ đầu tháng sau</b> (${pLabel(nx)}). Tháng này và các tháng trước vẫn tính ở nhóm cũ: nhóm trưởng cũ vẫn duyệt, xếp loại những tháng đó.${admin?'':' Tổ trưởng chuyển được người trong tổ sang nhóm khác, không đổi tổ.'}</div>
+    ${struct}
     <section class="panel">
-      <div class="toolbar"><h3 class="h3">Danh sách phân quyền</h3><div class="spacer"></div>
-        <input type="search" id="pq-ls" placeholder="Tìm người…" value="${esc(S.pqLQ||'')}" style="width:auto;flex:0 1 220px" aria-label="Tìm người">
-        <select id="pq-lf" style="width:auto" aria-label="Lọc"><option value="mgr" ${S.pqLF==='mgr'?'selected':''}>Đang có quyền duyệt</option><option value="all" ${S.pqLF==='all'?'selected':''}>Tất cả cán bộ</option><option value="none" ${S.pqLF==='none'?'selected':''}>Chưa có người duyệt</option></select></div>
-      <div class="tw"><table><thead><tr><th>Họ tên</th><th>Nhóm · Chức vụ</th><th>Đang duyệt cho</th><th>Được duyệt bởi</th><th class="n">Thao tác</th></tr></thead><tbody>
-      ${rows.map(x=>{const ds=subsOf(x.id);return `<tr class="${x.id===S.pqMgr?'on':''}"><td><b>${esc(x.name)}</b><div class="sub">${esc(x.id)}</div></td><td>${esc(x.to)}<div class="sub">${esc(x.cv)}</div></td>
-        <td>${ds.length?`<b>${ds.length} người</b><div class="sub" style="max-width:380px">${ds.map(u=>u.id===x.id?'Chính mình':esc(u.name)).join(', ')}</div>`:'<span class="sub">—</span>'}</td>
-        <td>${x.approvers.length?x.approvers.map(a=>a===x.id?'Tự duyệt':esc(uObj(a)?.name||a)).join('<br>'):'<span class="neg">Chưa có</span>'}</td>
-        <td><div class="acts">${S.pqUnset===x.id?`<button class="btn sm bad" data-act="pq-unset-yes" data-u="${x.id}">Xác nhận xóa hết</button><button class="btn sm ghost" data-act="pq-unset-no">Hủy</button>`
-          :`<button class="btn sm ${x.id===S.pqMgr?'pri':''}" data-act="pqsel" data-u="${x.id}">${ds.length?'Sửa quyền':'Thêm quyền'}</button>${ds.length?`<button class="btn sm bad" data-act="pq-unset" data-u="${x.id}">Xóa quyền</button>`:''}`}</div></td></tr>`;}).join('')||'<tr><td colspan="5" class="empty">Không có ai trong bộ lọc này.</td></tr>'}
-      </tbody></table></div></section>`;
+      <div class="toolbar"><h3 class="h3">${admin?'Vai trò và chuyển nhóm':'Chuyển nhóm'}</h3><div class="spacer"></div>
+        ${admin?`<select id="pq-to" style="width:auto" aria-label="Lọc tổ"><option value="*">Tất cả tổ</option>${tos.map(t=>`<option value="${esc(t)}" ${S.pqTo===t?'selected':''}>${esc(t||'Chưa có tổ')}</option>`).join('')}</select>`:''}
+        <input type="search" id="pq-ls" placeholder="Tìm người…" value="${esc(S.pqLQ||'')}" style="width:auto;flex:0 1 220px" aria-label="Tìm người"></div>
+      <div class="tw"><table class="wide"><thead><tr><th>Họ tên</th><th>Tổ · Nhóm hiện tại</th><th>Vai trò</th><th>Chuyển sang (từ ${pLabel(nx)})</th></tr></thead><tbody>
+      ${rows.map(x=>`<tr><td><b>${esc(x.name)}</b><div class="sub">${esc(x.id)} · ${esc(x.cv||'')}</div></td><td>${esc(x.toCT||'Chưa có tổ')}<div class="sub">${esc(toName(x.to))}</div></td><td>${roleCell(x)}</td><td>${mvCell(x)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">Không có ai.</td></tr>'}
+      </tbody></table></div>
+      ${admin?'<p class="formula pad" style="margin:0;border-top:1px solid var(--line)">Đổi vai trò là có hiệu lực ngay. Muốn sửa nhóm nhập nhầm cho cả tháng này: vào <b>Tài khoản</b> → Sửa → chọn "Áp dụng ngay từ tháng này".</p>':''}
+    </section>
+    ${admin?(()=>{const ev=evalUsers(),xl=settings.xepLoai||{},gs=(settings.tos||[]).filter(t=>ev.some(x=>x.to===t)||xl[t]);
+      return `<section class="panel" id="xl-set">
+      <div class="toolbar"><h3 class="h3">Người xếp loại chốt (không bắt buộc)</h3><div class="spacer"></div><span class="sub" style="margin:0">Chọn là lưu ngay</span></div>
+      <p class="formula pad" style="margin:0">Để trống thì nhóm trưởng, tổ trưởng chốt xếp loại như thường. Chọn một người cho nhóm thì chỉ người đó chốt xếp loại nhóm đó (và được duyệt KPI, OKR cả nhóm). Đã chốt rồi thì chỉ Quản trị viên và Người chốt tổng sửa được.</p>
+      <div class="tw"><table><thead><tr><th>Nhóm</th><th class="n">Số cán bộ</th><th>Người xếp loại chốt</th></tr></thead><tbody>
+      <tr style="background:var(--accent-soft)"><td><b>Người chốt tổng</b><div class="sub">Cả đơn vị: xếp loại và sửa xếp loại đã chốt như Quản trị viên</div></td><td class="n">${ev.length}</td><td>${personPick('xl-tong','chot-tong',settings.chotTong,'Gõ tên để tìm người chốt tổng','','— Bỏ chọn (không có người chốt tổng) —')}</td></tr>
+      ${gs.map((t,i)=>`<tr><td><b>${esc(t)}</b></td><td class="n">${ev.filter(x=>x.to===t).length}</td><td>${personPick('xl-'+i,'xl-set',xl[t],'Gõ tên để tìm người xếp loại chốt',`data-to="${esc(t)}"`,'— Bỏ chọn (nhóm trưởng, tổ trưởng chốt) —')}</td></tr>`).join('')}
+      </tbody></table></div></section>`;})():''}`;
 }
+// Chuyển nhóm cho người x sang nhóm `to`, tổ `toCT`, hiệu lực từ đầu tháng sau
+function pqMove(x,to,toCT){const u=me(),nx=addMonth(curP(),1);
+  if(!u.isAdmin){toCT=memberAt(u,curP()).toCT;if(!inScope(x.id,curP(),u)||x.id===u.id||x.isAdmin){toast('Chỉ chuyển được người trong tổ của mình.');return;}}
+  const now=memberAt(x,curP());if(now.to===to&&now.toCT===toCT){toast('Chọn nhóm khác với nhóm hiện tại.');return;}
+  moveSet(x,to,toCT,nx);toast(`${x.name} sẽ chuyển sang ${toName(to)} từ ${pLabel(nx)}.`);}
 
 // ================= QTV: THƯ VIỆN =================
 function libView(){
@@ -1861,7 +1902,6 @@ const accList=()=>{const q=norm((S.accQ||'').trim());
   return users.filter(x=>(!S.accTo||S.accTo==='*'||x.to===S.accTo)&&(!q||norm(`${x.id} ${x.name}`).includes(q)));};
 function accounts(){
   const e=S.editUser&&uObj(S.editUser),f=e||(S.addUser&&S.userDraft);
-  const apOpts=users.filter(u=>u.evaluated).map(u=>`<label><input type="checkbox" name="ap" value="${u.id}" ${e&&e.approvers.includes(u.id)?'checked':''}> ${esc(u.name)} <span class="sub" style="display:inline">${esc(u.cv)}</span></label>`).join('');
   return `<div class="head row" style="align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2>Tài khoản</h2><p>${users.length} tài khoản. Mật khẩu mới và mật khẩu đặt lại đều là <b>${DEFAULT_PW}</b>. Tên đăng nhập: tên + chữ đầu họ đệm + số hiệu, ví dụ <b>anhnv123456</b>.</p></div><div class="row" style="flex:0 1 auto;gap:8px;flex-wrap:wrap"><button class="btn" data-act="tk-mau">Xuất file mẫu</button><button class="btn" data-act="tk-nhap">Nhập từ Excel</button><input type="file" id="tk-file" accept=".xlsx" hidden><button class="btn pri" data-act="add-user">+ Thêm tài khoản${S.userDraft?' (có bản nháp)':''}</button></div></div>
     ${S.imp?tkImpView():''}
     ${S.addUser||e?`<div class="ov" data-act="user-close-ov"><form class="modal md panel pad stack" id="f-user" role="dialog" aria-modal="true" aria-labelledby="nu-h">
@@ -1872,13 +1912,14 @@ function accounts(){
         <div class="field"><label for="nu-sh">Số hiệu</label><input type="text" id="nu-sh" inputmode="numeric" autocomplete="off" placeholder="Ví dụ: 123-456" value="${f?esc(fmtSH(e?shOf(f):f.soHieu)):''}"></div>
         <div class="field"><label for="nu-cb">Cấp bậc</label><select id="nu-cb">${CAP_BAC.map(t=>`<option ${f&&f.capBac===t?'selected':''}>${t}</option>`).join('')}</select></div>
         <div class="field"><label for="nu-ns">Ngày sinh</label><input type="date" id="nu-ns" value="${f?esc(f.ngaySinh||''):''}"></div>
-        <div class="field"><label for="nu-toct">Tổ</label><input type="text" id="nu-toct" list="nu-toct-list" autocomplete="off" placeholder="Ví dụ: Tổ An ninh" value="${f?esc(f.toCT||''):''}"><datalist id="nu-toct-list">${toList().map(t=>`<option value="${esc(t)}">`).join('')}</datalist></div>
-        <div class="field"><label for="nu-to">Nhóm</label><select id="nu-to">${settings.tos.map(t=>`<option ${f&&f.to===t?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
+        <div class="field"><label for="nu-toct">Tổ</label><input type="text" id="nu-toct" list="nu-toct-list" autocomplete="off" placeholder="Ví dụ: Tổ An ninh" value="${f?esc((e?memberAt(e,curP()).toCT:f.toCT)||''):''}"><datalist id="nu-toct-list">${toList().map(t=>`<option value="${esc(t)}">`).join('')}</datalist></div>
+        <div class="field"><label for="nu-to">Nhóm</label><select id="nu-to"><option value="" ${f&&!f.to?'selected':''}>— Chưa có nhóm —</option>${settings.tos.map(t=>`<option ${f&&f.to===t?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
         <div class="field"><label for="nu-cv">Chức vụ</label><select id="nu-cv">${settings.cvs.map(t=>`<option ${f?f.cv===t?'selected':'':t==='Cán bộ'?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
-        <div class="field"><label for="nu-role">Vai trò</label><select id="nu-role"><option value="cb" ${!f||f.role!=='ql'?'selected':''}>Cán bộ</option><option value="ql" ${f&&f.role==='ql'?'selected':''}>Quản lý</option></select></div>
+        <div class="field"><label for="nu-role">Vai trò</label><select id="nu-role">${Object.keys(ROLES).map(k=>`<option value="${k}" ${(f?roleKey(f):'cb')===k?'selected':''}>${ROLES[k]}</option>`).join('')}</select></div>
+        ${e?`<div class="field"><label for="nu-when">Đổi tổ, nhóm có hiệu lực</label><select id="nu-when"><option value="next">Từ ${pLabel(addMonth(curP(),1))} (chuyển nhóm)</option><option value="now">Ngay từ ${pLabel(curP())} (sửa nhập nhầm)</option></select></div>`:''}
         <div class="field"><label for="nu-extra">Quyền khác</label><select id="nu-extra">${(()=>{const cur=f?(f.isAdmin?(f.evaluated===false?'an':'a'):(f.evaluated===false?'x':'n')):'n';return [['n','Không có · được chấm điểm'],['a','Quản trị viên · được chấm điểm'],['an','Quản trị viên · không chấm điểm'],['x','Không chấm điểm (không tính KPI/OKR)']].map(([v,l])=>`<option value="${v}" ${cur===v?'selected':''}>${l}</option>`).join('');})()}</select></div>
       </div>
-      <p class="formula" style="margin:0">${e?'Đổi người duyệt ở mục <b>Phân quyền duyệt</b>.':`Mật khẩu ban đầu: <b>${DEFAULT_PW}</b>. Phân công người duyệt ở mục <b>Phân quyền duyệt</b>.`}</p>
+      <p class="formula" style="margin:0">${e?'':`Mật khẩu ban đầu: <b>${DEFAULT_PW}</b>. `}Ai duyệt là tự động: nhóm trưởng duyệt cả nhóm, tổ trưởng duyệt cả tổ (kể cả của mình), Quản trị viên duyệt mọi người.${e&&moveOf(e)?` <b>Đang có lịch chuyển sang ${esc(toName(moveOf(e).to))} từ ${pLabel(moveOf(e).tu)}</b> (xem trang Phân quyền &amp; nhóm).`:''}</p>
       <div class="row" style="justify-content:flex-end;gap:8px">${!e&&S.userDraft?'<button class="btn ghost" type="button" data-act="user-discard" style="margin-right:auto">Xóa nháp</button>':''}<button class="btn ghost" type="button" data-act="edit-user-cancel">${e?'Hủy':'Đóng, lưu nháp'}</button><button class="btn pri" type="submit">${e?'Lưu thay đổi':'Thêm tài khoản'}</button></div>
     </form></div>`:''}
     <section class="panel">
@@ -1887,10 +1928,9 @@ function accounts(){
         <select id="acc-to" aria-label="Lọc nhóm"><option value="*">Tất cả nhóm</option>${settings.tos.map(t=>`<option ${S.accTo===t?'selected':''}>${esc(t)}</option>`).join('')}</select>
         <span class="sub" style="margin:0">${accList().length}/${users.length} tài khoản</span>
       </div>
-      <div class="tw"><table class="wide"><thead><tr><th>Tên đăng nhập</th><th>Họ tên</th><th>Cấp bậc · Ngày sinh</th><th>Tổ</th><th>Nhóm · Chức vụ</th><th>Vai trò</th><th>Người duyệt</th><th>Trạng thái</th><th class="n">Thao tác</th></tr></thead><tbody>
+      <div class="tw"><table class="wide"><thead><tr><th>Tên đăng nhập</th><th>Họ tên</th><th>Cấp bậc · Ngày sinh</th><th>Tổ</th><th>Nhóm · Chức vụ</th><th>Vai trò</th><th>Trạng thái</th><th class="n">Thao tác</th></tr></thead><tbody>
     ${accList().length?'':'<tr><td colspan="8" class="empty">Không tìm thấy tài khoản nào.</td></tr>'}
-    ${accList().map(x=>`<tr><td><b>${esc(x.id)}</b>${shOf(x)?`<div class="sub">Số hiệu ${esc(fmtSH(shOf(x)))}</div>`:''}${x.isAdmin?'<div class="sub">Quản trị viên</div>':''}</td><td>${esc(x.name)}</td><td>${esc(x.capBac||'—')}<div class="sub">${x.ngaySinh?fmt(x.ngaySinh):'—'}</div></td><td>${esc(x.toCT||'')||'<span class="sub">Chưa chọn</span>'}</td><td>${esc(x.to)}<div class="sub">${esc(x.cv)}</div></td><td>${roleOf(x)}</td>
-      <td>${x.approvers.length?x.approvers.map(a=>a===x.id?'Tự duyệt':esc(uObj(a)?.name||a)).join('<br>'):'<span class="neg">Chưa có</span>'}</td>
+    ${accList().map(x=>`<tr><td><b>${esc(x.id)}</b>${shOf(x)?`<div class="sub">Số hiệu ${esc(fmtSH(shOf(x)))}</div>`:''}${x.isAdmin?'<div class="sub">Quản trị viên</div>':''}</td><td>${esc(x.name)}</td><td>${esc(x.capBac||'—')}<div class="sub">${x.ngaySinh?fmt(x.ngaySinh):'—'}</div></td><td>${esc(x.toCT||'')||'<span class="sub">Chưa chọn</span>'}</td><td>${esc(toName(x.to))}<div class="sub">${esc(x.cv)}</div>${moveOf(x)?`<div class="sub">Từ ${pLabel(moveOf(x).tu)}: ${esc(toName(moveOf(x).to))}</div>`:''}</td><td>${roleOf(x)}</td>
       <td>${x.active?'<span class="chip c-duyet">Đang dùng</span>':'<span class="chip c-lock">Đã khóa</span>'}</td>
       <td><div class="acts"><button class="btn sm" data-act="edit-user" data-u="${x.id}">Sửa</button><button class="btn sm" data-act="reset" data-u="${x.id}">Đặt lại MK</button>${x.id===S.user?'':`<button class="btn sm ${x.active?'bad':''}" data-act="toggle-user" data-u="${x.id}">${x.active?'Khóa':'Mở khóa'}</button>`}</div></td></tr>`).join('')}
     </tbody></table></div></section>`;
@@ -1898,7 +1938,8 @@ function accounts(){
 
 // ================= QTV: THÊM TÀI KHOẢN HÀNG LOẠT BẰNG EXCEL =================
 // File mẫu: trang "Tài khoản" (dòng 1 tên cột, dòng 2 ví dụ, nhập từ dòng 3) + trang ẩn "Danh_muc" cho các ô chọn.
-const TK_COLS=['Họ tên','Số hiệu','Cấp bậc','Ngày sinh','Tổ','Nhóm','Chức vụ','Vai trò','Người duyệt','Trạng thái'];
+// 08/12/2026: bỏ cột "Người duyệt" (ai duyệt là tự động theo tổ, nhóm); Vai trò: Cán bộ / Nhóm trưởng / Tổ trưởng
+const TK_COLS=['Họ tên','Số hiệu','Cấp bậc','Ngày sinh','Tổ','Nhóm','Chức vụ','Vai trò','Trạng thái'];
 const TK_EX={name:'Nguyễn Văn An',sh:'123456'};
 // Mỗi tổ một mã viết tắt; hai tổ trùng mã thì tổ sau dùng tên đầy đủ
 function tkTos(){const seen={};return toList().map(t=>{let c=toCode(t);if(!c||seen[c])c=t;seen[c]=1;return {c,t};});}
@@ -1906,9 +1947,9 @@ function tkMauBlob(){
   const X=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),col=i=>String.fromCharCode(65+i);
   const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',NS='http://schemas.openxmlformats.org',R=NS+'/officeDocument/2006/relationships';
   const cell=(ci,ri,v,s)=>`<c r="${col(ci)}${ri}" t="inlineStr"${s?` s="${s}"`:''}><is><t xml:space="preserve">${X(v)}</t></is></c>`;
-  const tos=tkTos(),LISTS=[CAP_BAC,tos.map(x=>x.c),settings.tos,settings.cvs,['Cán bộ','Quản lý'],['Đang dùng','Đã khóa'],tos.map(x=>x.t)];
-  const LIST_OF={2:0,4:1,5:2,6:3,7:4,9:5},LAST=301,W=[24,11,12,12,9,20,14,11,22,12];
-  const ex=[TK_EX.name,TK_EX.sh,'Thiếu úy','12/05/1995',tos[0]?.c||'',settings.tos[0]||'',settings.cvs.includes('Cán bộ')?'Cán bộ':(settings.cvs[0]||''),'Cán bộ','','Đang dùng'];
+  const tos=tkTos(),LISTS=[CAP_BAC,tos.map(x=>x.c),settings.tos,settings.cvs,Object.values(ROLES),['Đang dùng','Đã khóa'],tos.map(x=>x.t)];
+  const LIST_OF={2:0,4:1,5:2,6:3,7:4,8:5},LAST=301,W=[24,11,12,12,9,20,14,13,12];
+  const ex=[TK_EX.name,TK_EX.sh,'Thiếu úy','12/05/1995',tos[0]?.c||'',settings.tos[0]||'',settings.cvs.includes('Cán bộ')?'Cán bộ':(settings.cvs[0]||''),'Cán bộ','Đang dùng'];
   let rows=`<row r="1" ht="22" customHeight="1">${TK_COLS.map((h,i)=>cell(i,1,h,1)).join('')}</row><row r="2">${ex.map((v,i)=>cell(i,2,v,3)).join('')}</row>`;
   for(let r=3;r<=LAST;r++)rows+=`<row r="${r}">${TK_COLS.map((h,i)=>`<c r="${col(i)}${r}" s="2"/>`).join('')}</row>`;
   const tip=(c,t,m)=>`<dataValidation allowBlank="1" showInputMessage="1" promptTitle="${X(t)}" prompt="${X(m)}" sqref="${c}2:${c}${LAST}"/>`;
@@ -1917,7 +1958,6 @@ function tkMauBlob(){
     return `<dataValidation type="list" allowBlank="1" showErrorMessage="1"${p} errorTitle="Không có trong danh sách" error="Bấm mũi tên ở ô và chọn một giá trị có sẵn." sqref="${c}2:${c}${LAST}"><formula1>Danh_muc!$${col(l)}$1:$${col(l)}$${LISTS[l].length}</formula1></dataValidation>`;});
   dv.push(tip('B','Số hiệu','Gõ 123456 hay 123-456 đều được. Chưa cấp thì để trống. Web tự ghép tên đăng nhập = tên + chữ đầu họ đệm + số hiệu.'));
   dv.push(tip('D','Ngày sinh','Gõ ngày/tháng/năm, ví dụ 12/05/1995.'));
-  dv.push(tip('I','Người duyệt','Gõ số hiệu của người duyệt. Nhiều người thì cách nhau dấu phẩy.'));
   const sh1=`${H}<worksheet xmlns="${NS}/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" tabSelected="1"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A3" sqref="A3"/></sheetView></sheetViews><cols>${W.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows}</sheetData><dataValidations count="${dv.length}">${dv.join('')}</dataValidations><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/></worksheet>`;
   let r2='';for(let r=0;r<Math.max(...LISTS.map(l=>l.length));r++)r2+=`<row r="${r+1}">${LISTS.map((l,i)=>l[r]==null?'':cell(i,r+1,l[r],0)).join('')}</row>`;
   const sh2=`${H}<worksheet xmlns="${NS}/spreadsheetml/2006/main"><sheetData>${r2}</sheetData></worksheet>`;
@@ -1975,23 +2015,15 @@ function tkCheck(rows,file){
     const cb=g(r,'Cấp bậc'),capBac=cb===''?'':pick(CAP_BAC,cb);if(capBac==null)e.push(`Cấp bậc "${cb}" không đúng`);
     const nsv=String(g(r,'Ngày sinh'))===''?'':ns(g(r,'Ngày sinh'));if(nsv==null)e.push(`Ngày sinh "${g(r,'Ngày sinh')}" không đúng (gõ ngày/tháng/năm)`);
     const tv=String(g(r,'Tổ')),toCT=tv===''?'':toMap[norm(tv)];if(toCT==null)e.push(`Không có tổ "${tv}"`);
-    const nv=String(g(r,'Nhóm')),to=pick(settings.tos,nv);if(!nv)e.push('Thiếu nhóm');else if(!to)e.push(`Không có nhóm "${nv}"`);
+    const nv=String(g(r,'Nhóm')),to=pick(settings.tos,nv);if(nv&&!to)e.push(`Không có nhóm "${nv}"`);
     const cvv=String(g(r,'Chức vụ')),cv=cvv===''?(pick(settings.cvs,'Cán bộ')||settings.cvs[0]||'Cán bộ'):pick(settings.cvs,cvv);if(!cv)e.push(`Không có chức vụ "${cvv}"`);
-    const rv=norm(String(g(r,'Vai trò'))),role=!rv||rv==='can bo'?'cb':rv==='quan ly'?'ql':null;if(!role)e.push('Vai trò chỉ được "Cán bộ" hoặc "Quản lý"');
+    const rv=norm(String(g(r,'Vai trò'))),role=!rv||rv==='can bo'?'cb':rv==='nhom truong'||rv==='quan ly'?'nt':rv==='to truong'?'tt':null;if(!role)e.push('Vai trò chỉ được "Cán bộ", "Nhóm trưởng" hoặc "Tổ trưởng"');
     const sv=norm(String(g(r,'Trạng thái'))),active=!sv||sv==='dang dung'?true:sv==='da khoa'?false:null;if(active==null)e.push('Trạng thái chỉ được "Đang dùng" hoặc "Đã khóa"');
-    x.apRaw=String(g(r,'Người duyệt')).split(/[,;\n]+/).map(s=>s.trim()).filter(Boolean);
     x.data={name,soHieu:sh,capBac:capBac||'',ngaySinh:nsv||'',toCT:toCT||'',to:to||'',cv:cv||'',role:role||'cb',isAdmin:false,evaluated:true};x.active=active!==false;
     out.push(x);});
   // Trùng nhau trong file
   const cnt={},cntSh={};out.forEach(x=>{if(x.id)cnt[x.id]=(cnt[x.id]||0)+1;if(x.sh)cntSh[x.sh]=(cntSh[x.sh]||0)+1;});
   out.forEach(x=>{if(x.id&&cnt[x.id]>1)x.errs.push(`Trùng tên đăng nhập ${x.id} với dòng khác trong file`);else if(x.sh&&cntSh[x.sh]>1)x.errs.push('Trùng số hiệu với dòng khác trong file');});
-  // Người duyệt: tìm theo số hiệu (hoặc tên đăng nhập) trong tài khoản đã có và trong file
-  const okNew=out.filter(x=>!x.errs.length);
-  out.forEach(x=>{x.ap=[];x.apName=[];x.apRaw.forEach(tok=>{const d=shDigits(tok),lo=tok.toLowerCase();
-    const u=users.find(u=>(d&&shOf(u)===d)||u.id===lo),n=!u&&okNew.find(y=>(d&&y.sh===d)||y.id===lo);
-    if(!u&&!n){const b=out.find(y=>(d&&y.sh===d)||y.id===lo);x.errs.push(b?`Người duyệt "${tok}" ở dòng ${b.r} đang lỗi`:`Không tìm thấy người duyệt "${tok}"`);return;}
-    const id=u?u.id:n.id;if(x.ap.includes(id))return;x.ap.push(id);x.apName.push(u?u.name:n.name);
-    if(u&&!isApprover(u))x.note.push(`${u.name} sẽ thành Quản lý`);});});
   return {file,rows:out};}
 
 function tkImpView(){const m=S.imp,ok=m.rows.filter(x=>!x.errs.length),bad=m.rows.length-ok.length;
@@ -1999,19 +2031,17 @@ function tkImpView(){const m=S.imp,ok=m.rows.filter(x=>!x.errs.length),bad=m.row
     <div class="mhead"><h3 class="h3" id="imp-h">Nhập tài khoản từ Excel</h3><button class="btn ghost sm" type="button" data-act="imp-close" aria-label="Đóng">✕</button></div>
     ${m.err?`<p class="neg" style="margin:0">${esc(m.err)}</p>`:!m.rows.length?'<p style="margin:0">File không có dòng nào để nhập. Hãy điền từ dòng 3 trở xuống.</p>':`
     <p style="margin:0">File <b>${esc(m.file)}</b>: <b>${ok.length}</b> dòng hợp lệ${bad?`, <b class="neg">${bad}</b> dòng lỗi sẽ bị bỏ qua`:''}. Chưa có gì được lưu cho tới khi bấm nút thêm.</p>
-    <div class="tw"><table class="wide"><thead><tr><th>Dòng</th><th>Họ tên</th><th>Tên đăng nhập</th><th>Tổ · Nhóm</th><th>Chức vụ · Vai trò</th><th>Người duyệt</th><th>Kết quả</th></tr></thead><tbody>
+    <div class="tw"><table class="wide"><thead><tr><th>Dòng</th><th>Họ tên</th><th>Tên đăng nhập</th><th>Tổ · Nhóm</th><th>Chức vụ · Vai trò</th><th>Kết quả</th></tr></thead><tbody>
     ${m.rows.map(x=>`<tr><td>${x.r}</td><td><b>${esc(x.name||'—')}</b><div class="sub">${x.sh?'Số hiệu '+esc(fmtSH(x.sh)):'Chưa có số hiệu'}</div></td><td>${esc(x.id||'—')}</td>
-      <td>${esc(x.data.toCT||'—')}<div class="sub">${esc(x.data.to||'—')}</div></td><td>${esc(x.data.cv)}<div class="sub">${x.data.role==='ql'?'Quản lý':'Cán bộ'}${x.active?'':' · Đã khóa'}</div></td>
-      <td>${x.apName.length?x.apName.map(esc).join('<br>'):'<span class="sub">Chưa có</span>'}</td>
-      <td>${x.errs.length?x.errs.map(t=>`<div class="neg">${esc(t)}</div>`).join(''):`<span class="chip c-duyet">Hợp lệ</span>${x.note.map(t=>`<div class="sub">${esc(t)}</div>`).join('')}`}</td></tr>`).join('')}
+      <td>${esc(x.data.toCT||'—')}<div class="sub">${esc(toName(x.data.to))}</div></td><td>${esc(x.data.cv)}<div class="sub">${ROLES[x.data.role]||'Cán bộ'}${x.active?'':' · Đã khóa'}</div></td>
+      <td>${x.errs.length?x.errs.map(t=>`<div class="neg">${esc(t)}</div>`).join(''):`<span class="chip c-duyet">Hợp lệ</span>`}</td></tr>`).join('')}
     </tbody></table></div>
-    <p class="formula" style="margin:0">Mật khẩu ban đầu của tài khoản mới: <b>${esc(DEFAULT_PW)}</b>. Tài khoản đã có không bị sửa hay xóa${m.rows.some(x=>!x.errs.length&&x.note.length)?', trừ người được ghi "sẽ thành Quản lý"':''}.</p>`}
+    <p class="formula" style="margin:0">Mật khẩu ban đầu của tài khoản mới: <b>${esc(DEFAULT_PW)}</b>. Tài khoản đã có không bị sửa hay xóa. Ai duyệt là tự động theo tổ, nhóm và vai trò.</p>`}
     <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn ghost" type="button" data-act="imp-close">Hủy</button>${ok.length?`<button class="btn pri" type="button" data-act="imp-ok">Thêm ${ok.length} tài khoản</button>`:''}</div>
   </div></div>`;}
 
 function tkImpApply(){const ok=S.imp.rows.filter(x=>!x.errs.length);
   ok.forEach(x=>{if(!uObj(x.id))users.push({id:x.id,active:x.active,approvers:[],...x.data});});
-  ok.forEach(x=>{const u=uObj(x.id);u.approvers=x.ap.filter(a=>uObj(a));u.approvers.forEach(a=>{const m=uObj(a);if(m&&!m.isAdmin&&m.role!=='ql')m.role='ql';});});
   S.imp=null;toast(`Đã thêm ${ok.length} tài khoản, mật khẩu ban đầu ${DEFAULT_PW}.`);}
 
 // ================= QTV: CÀI ĐẶT =================
@@ -2366,9 +2396,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.querySelec
 
 // ===== Tổng kết năm đơn vị (QTV + người duyệt): bảng điểm, in phiếu, tải Excel =====
 function tnRows(){const y=tnYear(),f=S.tn.to;
-  return scope().filter(u=>u.active!==false&&(f==='*'||u.to===f)).map(u=>({u,c:tnCalc(u.id,y)})).sort((a,b)=>String(a.u.to).localeCompare(String(b.u.to),'vi')||b.c.all-a.c.all);}
+  return scope(curP()).filter(u=>u.active!==false&&(f==='*'||u.to===f)).map(u=>({u,c:tnCalc(u.id,y)})).sort((a,b)=>String(a.u.to).localeCompare(String(b.u.to),'vi')||b.c.all-a.c.all);}
 function tnOrgView(){const y=tnYear();if(!y)return `<div class="head"><h2>Tổng kết năm đơn vị</h2></div><div class="empty">Chưa mở kỳ tổng kết năm. Quản trị viên mở ở Thiết lập hệ thống → Kỳ & chốt tháng.</div>`;
-  const rows=tnRows(),tos=[...new Set(scope().map(u=>u.to))].sort((a,b)=>a.localeCompare(b,'vi'));
+  const rows=tnRows(),tos=[...new Set(scope(curP()).map(u=>u.to))].sort((a,b)=>a.localeCompare(b,'vi'));
   const done=rows.filter(r=>r.c.its.length).length;
   return `<div class="head row" style="align-items:flex-end;justify-content:space-between;gap:12px"><div><h2>Tổng kết năm ${esc(y)} · đơn vị</h2><p>Điểm do cán bộ tự chọn kết quả, không qua duyệt. ${tnOpen()?'Kỳ đang mở: cán bộ còn sửa được.':'Kỳ đã khóa.'}</p></div>
     <div class="row" style="gap:6px"><button class="btn" data-act="tn-xlsx">Tải Excel</button><button class="btn" data-act="tn-docxall" ${done?'':'disabled'}>Xuất Word</button><button class="btn pri" data-act="tn-printall" ${done?'':'disabled'}>In phiếu (${done} người đã nhập)</button></div></div>
@@ -2473,7 +2503,7 @@ document.addEventListener('click',e=>{
       b.querySelector('svg').innerHTML=show?EYE_OFF:EYE_ON;const l=show?'Ẩn mật khẩu':'Hiện mật khẩu';b.title=l;b.setAttribute('aria-label',l);inp.focus();return;}
     case 'logout':{const tk=API.token;flushSync().finally(()=>call('logout',tk).catch(()=>{}));clearSession();}
       Object.assign(S,{user:null,itemOpen:null,itemD:{},addUser:false,dlSeen:{},giaoOpen:false,giaoMenu:false,editing:null,confirmDel:null,reasonFor:null,loginErr:'',menu:false,editUser:null,chot:null,revoke:null});S.sel.clear();S.qsel.clear();break;
-    case 'nav':Object.assign(S,{setModal:null,setDel:null,view:b.dataset.v,giaoMenu:false,itemOpen:null,addUser:false,editUser:null,editing:null,confirmDel:null,reasonFor:null,menu:false,chot:null,revoke:null,tdCopy:''});if(b.dataset.v==='theodoi'&&pObj(curP()))S.period=curP();if(b.dataset.v==='cndv')S.cn.who='';if(b.dataset.v==='tonghop'){const last=periods.filter(x=>x.id<curP()).at(-1);if(last)S.period=last.id;}window.scrollTo(0,0);if(Date.now()-API.lastLoad>60000)setTimeout(()=>refreshData(true),50);break;
+    case 'nav':Object.assign(S,{setModal:null,setDel:null,view:b.dataset.v,giaoMenu:false,itemOpen:null,addUser:false,editUser:null,editing:null,confirmDel:null,reasonFor:null,menu:false,chot:null,revoke:null,tdCopy:''});if(b.dataset.v==='theodoi'&&pObj(curP()))S.period=curP();if(b.dataset.v==='cndv')S.cn.who='';window.scrollTo(0,0);if(Date.now()-API.lastLoad>60000)setTimeout(()=>refreshData(true),50);break;
     case 'cn-who':S.cn.who=b.dataset.u;S.cn.f='all';window.scrollTo(0,0);break;
     case 'cn-back':S.cn.who='';window.scrollTo(0,0);break;
     case 'cn-xlsx':cnXlsx(b.dataset.u);return;
@@ -2516,15 +2546,10 @@ document.addEventListener('click',e=>{
     case 'giao-close':S.giaoOpen=false;if(giaoHas(S.giao))toast('Đã lưu bản nháp. Bấm "Mở tiếp" để giao tiếp.');break;
     case 'giao-close-ov':return;
     case 'giao-discard':delete S.giaoD[b.dataset.v];toast('Đã xóa bản nháp.');break;
-    case 'pqsel':S.pqMgr=b.dataset.u;S.pqUnset=null;render();setTimeout(()=>$('#pq-edit')?.scrollIntoView({behavior:'smooth'}));return;
-    case 'pq-unset':S.pqUnset=b.dataset.u;break;
-    case 'pq-unset-no':S.pqUnset=null;break;
-    case 'pq-unset-yes':{const x=uObj(b.dataset.u);x.role='cb';users.forEach(u=>u.approvers=u.approvers.filter(a=>a!==x.id));S.pqUnset=null;toast(`Đã xóa toàn bộ quyền duyệt của ${x.name}. Kiểm tra lại những người chưa có người duyệt.`);break;}
-    case 'pqlf':S.pqLF=b.dataset.f;break;
+    case 'mv':{const x=uObj(b.dataset.u);if(!x)break;const to=$('#mv-to-'+x.id)?.value??x.to,ct=$('#mv-ct-'+x.id);pqMove(x,to,ct?ct.value:(x.toCT||''));break;}
+    case 'mv-cancel':{const x=uObj(b.dataset.u);if(!x)break;const now=memberAt(x,curP());moveSet(x,now.to,now.toCT,addMonth(curP(),1));toast(`Đã hủy chuyển nhóm của ${x.name}.`);break;}
     case 'rate-yes':{const a=S.rateAsk;S.rateAsk=null;if(a&&canRate(a.u,a.p)){ratings[a.p+'|'+a.u]=a.v;toast(`Đã chốt xếp loại ${uObj(a.u).name}: ${RT[a.v]}.`);}break;}
     case 'rate-no':S.rateAsk=null;break;
-    case 'xl-fix':{const to=b.dataset.to,r=to==='*'?settings.chotTong:(settings.xepLoai||{})[to];if(!r)break;
-      const n=grantApprove(r,users.filter(u=>u.active&&(to==='*'||u.to===to)));toast(`Đã thêm quyền duyệt cho ${n} người.`);break;}
     case 'tdf':if(S.tdF!==b.dataset.f)S.tdMsg='';else tdKeepMsg();S.tdF=b.dataset.f;break;
     case 'td-pickmiss':tdRows(S.period).filter(r=>r.st!=='ok').forEach(r=>S.tdSel.add(r.x.id));S.tdF='all';toast('Đã chọn những người chưa nhập đủ.');break;
     case 'td-send':{const sendMsg=($('#td-msg')?.value||'').trim()||tdDefMsg(S.period);tdKeepMsg();const ids=tdPicked(S.period).map(r=>r.x.id).filter(id=>scope().some(x=>x.id===id));
@@ -2545,11 +2570,12 @@ document.addEventListener('click',e=>{
     case 'bc-unsubmit':getRep(S.user,S.period).status='nhap';toast('Đã rút lại báo cáo để sửa.');break;
     case 'bc-copyprev':{const prev=periods.map(x=>x.id).filter(x=>x<S.period&&reports[repKey(S.user,x)]).at(-1);
       if(!prev){toast('Chưa có báo cáo tháng trước để lấy lại.');break;}getRep(S.user,S.period).nx=[...reports[repKey(S.user,prev)].nx];toast(`Đã lấy lại tự nhận xét ${pLabel(prev)}. Sửa lại cho phù hợp.`);break;}
-    case 'pickall':evalUsers().forEach(u=>S.pick.add(u.id));break;
+    case 'pickall':giaoBase(giaoP()).forEach(u=>S.pick.add(u.id));break;
     case 'picknone':S.pick.clear();break;
     case 'giao':{const g=S.giao,text=($('#g-text')?.value||'').trim();g.text=text;
       if(!text){toast('Nhập nội dung việc giao.');render();setTimeout(()=>$('#g-text')?.focus());return;}
-      if(!S.pick.size){toast('Chọn ít nhất 1 người nhận.');break;}
+      {const ok=new Set(giaoBase(g.period).map(u=>u.id));[...S.pick].forEach(id=>{if(!ok.has(id))S.pick.delete(id);});}
+      if(!S.pick.size){toast('Chọn ít nhất 1 người nhận (trong phạm vi được giao việc ở tháng đã chọn).');break;}
       makeAssign(g.type,text,g.period,[...S.pick],g.repeat,nowISO(),S.user,(g.chiTieu||'').trim());
       toast(`Đã giao ${g.type} cho ${S.pick.size} người, ${pLabel(g.period)}${g.repeat?', lặp hằng tháng':''}.`);S.pick.clear();g.text='';g.chiTieu='';delete S.giaoD[g.type];S.giaoOpen=false;break;}
     case 'toggle-repeat':{const x=assigns.find(a=>a.id===id);x.repeat=!x.repeat;toast(x.repeat?'Đã bật lặp hằng tháng.':'Đã dừng lặp. Các kỳ sau sẽ không tự giao việc này.');break;}
@@ -2608,9 +2634,9 @@ document.addEventListener('change',e=>{
   if(t.dataset.pk==='filter'){const st=PK[t.dataset.ns];st.filter[st.mode]=t.value;render();return;}
   if(a==='pkset'){const ns=t.dataset.ns,ppl=pickPool(ns),on=ppl.every(u=>pkSel[ns].has(u.id));ppl.forEach(u=>pkSel[ns].set(u.id,!on));render();return;}
   if(a==='pk'){pkSel[t.dataset.ns].set(t.dataset.u,t.checked);render();return;}
-  if(t.id==='pq-mgr'){S.pqMgr=t.value;S.pqUnset=null;Object.assign(PK.pq,{mode:'to',filter:{to:'*',cv:'*'},q:''});render();return;}
   if(t.dataset.pp)return; // ô tìm người: xử lý khi chọn trong danh sách (ppPick), không theo sự kiện change
-  if(t.id==='pq-lf'){S.pqLF=t.value;render();return;}
+  if(t.id==='pq-to'){S.pqTo=t.value;render();return;}
+  if(t.dataset.role&&me().isAdmin){const x=uObj(t.dataset.role);if(x&&ROLES[t.value]){x.role=t.value;toast(`${x.name}: ${ROLES[t.value]}.`);}render();return;}
   if(a==='td-sel'){t.checked?S.tdSel.add(t.dataset.u):S.tdSel.delete(t.dataset.u);render();return;}
   if(a==='td-selall'){const rows=[...document.querySelectorAll('[data-act=td-sel]')].map(x=>x.dataset.u);rows.forEach(id=>t.checked?S.tdSel.add(id):S.tdSel.delete(id));render();return;}
   if(t.id==='td-f'){S.tdMsg='';S.tdF=t.value;render();return;}
@@ -2730,10 +2756,13 @@ document.addEventListener('submit',e=>{
   if(f.id==='f-lib'){library.push({id:newId('t'),type:$('#lb-type').value,group:$('#lb-group').value.trim(),text:$('#lb-text').value.trim()});toast('Đã thêm vào thư viện.');}
   if(f.id==='f-period'){const v=$('#np').value,n=openPeriod(v);toast(n<0?`${pLabel(v)} đã có.`:`Đã mở ${pLabel(v)}.${n?` Tự giao lại ${n} việc lặp hằng tháng.`:''}`);}
   if(f.id==='f-user'){const data={name:$('#nu-name').value.trim(),soHieu:shDigits($('#nu-sh').value),toCT:$('#nu-toct').value.trim(),to:$('#nu-to').value,cv:$('#nu-cv').value,capBac:$('#nu-cb').value,ngaySinh:$('#nu-ns').value,role:$('#nu-role').value,isAdmin:/^a/.test($('#nu-extra').value),evaluated:!['an','x'].includes($('#nu-extra').value)};
-    if(S.editUser&&data.role!=='ql')users.forEach(u=>u.approvers=u.approvers.filter(a=>a!==S.editUser));
-    if(S.editUser){const x=uObj(S.editUser);Object.assign(x,data);if(x.isAdmin&&x.evaluated&&!x.approvers.length)x.approvers=[x.id];toast('Đã lưu tài khoản.');S.editUser=null;}
+    if(S.editUser){const x=uObj(S.editUser),now=memberAt(x,curP()),{to,toCT}=data;delete data.to;delete data.toCT;Object.assign(x,data);
+      // Đổi tổ, nhóm: mặc định từ tháng sau (tháng này vẫn ở nhóm cũ); chọn "sửa nhập nhầm" thì áp dụng ngay từ tháng này
+      if(to!==now.to||toCT!==now.toCT){const nowMode=$('#nu-when')?.value==='now',tu=nowMode?curP():addMonth(curP(),1);moveSet(x,to,toCT,tu);
+        toast(nowMode?'Đã lưu tài khoản, nhóm mới áp dụng từ tháng này.':`Đã lưu tài khoản. ${x.name} chuyển sang ${toName(to)} từ ${pLabel(tu)}.`);}
+      else toast('Đã lưu tài khoản.');S.editUser=null;}
     else{const id=$('#nu-id').value.trim().toLowerCase();if(uObj(id)){toast('Tên đăng nhập đã tồn tại.');render();return;}
-      users.push({id,active:true,approvers:data.isAdmin?[id]:[],...data});S.addUser=false;S.userDraft=null;toast(`Đã tạo ${id}, mật khẩu ${DEFAULT_PW}.`);}}
+      users.push({id,active:true,approvers:[],...data});S.addUser=false;S.userDraft=null;toast(`Đã tạo ${id}, mật khẩu ${DEFAULT_PW}.`);}}
   if(f.id==='f-set'){settings.base=Math.max(1,Number($('#st-base').value)||40);{const lk=Number($('#st-lock').value);settings.lockDay=$('#st-lock').value.trim()===''||isNaN(lk)?5:Math.min(28,Math.max(0,Math.round(lk)));}toast('Đã lưu cài đặt.');}
   if(f.id==='f-pw'){const o=$('#pw-old').value,n=$('#pw-new').value,n2=$('#pw-new2').value,err=$('#pw-err');
     if(n!==n2){err.textContent='Hai lần nhập mật khẩu mới không khớp.';return;}
